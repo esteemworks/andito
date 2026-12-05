@@ -320,35 +320,19 @@ object Lisboa : Picture("lisboa", "Lisboa") {
         close()
     }
 
-    /**
-     * The cats sit right in front of the nearest houses, and in the evening light they were hardly to be told
-     * from them (seen on a Grundig, 05.12.2026). So each has a soft halo that sets it off from the walls behind,
-     * dark around the grey tomcat and of the sky's light around the black cat, and the light of the sky runs
-     * further down its outline.
-     */
-    private fun catHalo(canvas: Canvas, path: Path, glow: Boolean) {
-        val halo = Paint(Paint.ANTI_ALIAS_FLAG)
-        halo.color = if (glow) alpha(light, if (Look.light) 0.35f else 0.3f) else alpha(Color.BLACK, if (Look.light) 0.3f else 0.6f)
-        halo.maskFilter = android.graphics.BlurMaskFilter(12f, android.graphics.BlurMaskFilter.Blur.OUTER)
-        canvas.drawPath(path, halo)
-    }
-
     private fun catRim(canvas: Canvas, path: Path, top: Float, size: Float) {
-        val rim = stroke(2.6f, light)
-        rim.shader = LinearGradient(0f, top, 0f, top + size * 0.6f, alpha(light, 0.95f), alpha(light, 0f), Shader.TileMode.CLAMP)
+        val rim = stroke(2.2f, light)
+        rim.shader = LinearGradient(0f, top, 0f, top + size * 0.35f, alpha(light, 0.75f), alpha(light, 0f), Shader.TileMode.CLAMP)
         canvas.drawPath(path, rim)
     }
 
     private fun drawTomcat(canvas: Canvas) {
         val x = 520f; val y = 621f; val s = 72f
         val body = outline(LIE, x, y, s, false)
-        catHalo(canvas, body, glow = false)
         Wallpaper.shadow(canvas, body, 2f, 4f, 4f, Look.wallShadow * 0.9f)
         val p = paint()
-        // A plain grey of his own, lighter than the walls behind him; mixed far into the colors of the
-        // picture he took on the tone of the houses and vanished among them.
-        val grey0 = if (Look.light) mix(Color.rgb(150, 154, 162), light, 0.3f) else mix(Color.rgb(178, 180, 190), Look.wall3, if (night) 0.3f else 0.4f)
-        val grey1 = if (Look.light) Color.rgb(70, 74, 82) else mix(Color.rgb(84, 86, 96), Look.wall3, 0.45f)
+        val grey0 = if (Look.light) mix(Color.rgb(150, 154, 162), light, 0.85f) else mix(Color.rgb(138, 142, 152), Look.wall3, if (night) 0.6f else 0.8f)
+        val grey1 = if (Look.light) Color.rgb(82, 86, 94) else mix(Color.rgb(66, 68, 76), Look.wall3, 0.8f)
         p.shader = LinearGradient(0f, y, 0f, y + s, grey0, grey1, Shader.TileMode.CLAMP)
         canvas.drawPath(body, p)
         p.shader = null
@@ -379,7 +363,6 @@ object Lisboa : Picture("lisboa", "Lisboa") {
 
     private fun drawBlackCat(canvas: Canvas) {
         val body = outline(SIT, CAT_X, CAT_Y, CAT_S, true)
-        catHalo(canvas, body, glow = true)
         Wallpaper.shadow(canvas, body, 6f, 2f, 5f, Look.wallShadow * 0.9f)
         canvas.drawPath(body, paint().apply { color = Color.rgb(18, 18, 22) })
         catRim(canvas, body, CAT_Y, CAT_S)
@@ -393,18 +376,14 @@ object Lisboa : Picture("lisboa", "Lisboa") {
         out.add(glints())
         out.add(flags())
         out.add(Sheet(RectF(-20f, 570f, 1940f, 1080f)) { drawRoof(it) })
-        // Room around the cats for their halo.
-        out.add(Sheet(RectF(490f, 590f, 670f, 716f)) { drawTomcat(it) })
-        out.add(Sheet(RectF(676f, 566f, 796f, 716f)) { drawBlackCat(it) })
+        out.add(Sheet(RectF(500f, 600f, 660f, 700f)) { drawTomcat(it) })
+        out.add(Sheet(RectF(690f, 580f, 780f, 700f)) { drawBlackCat(it) })
         out.add(eye())
-        // The two gulls climb gently over the moon, below the bar at the top right, and leave the
-        // picture at its top edge, right of the clock. Their way used to end in the middle, short
-        // of the clock, and they vanished there in the open sky (seen on a Grundig, 05.12.2026).
         out.add(
             flock(
                 listOf(Bird(0f, 0f, 20f), Bird(46f, -20f, 16f, 0.84f, 4.7f)),
                 if (Look.light) mix(Look.wall3, Color.BLACK, 0.5f) else mix(Color.WHITE, Look.wall3, 0.6f),
-                50f, 8f, fromX = 1980f, fromY = 300f, toX = 700f, toY = -70f,
+                50f, 8f, fromX = 1980f, fromY = 250f, toX = 760f, toY = 200f,
             ),
         )
         return out

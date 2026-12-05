@@ -7,7 +7,6 @@ release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on 
 
 - Long lists show where you are: a thin track with a light grip at the right edge of the glass, in all apps and in the settings. It appears while the list moves and fades out after a second; a list that fits shows none. As in Laterna, after the family's TV stylesheet
 - A look at the TV's own home screen from the settings ("Open once") now ends for good when another app comes up. Before, after an update or a restart of Andito's service, Home could lead once more to the TV's own home screen, until an app was opened
-- Lisboa: the two gulls climb out of the picture at its top edge, rather than vanishing in the middle of the sky. The cats stand out from the houses behind them: a soft halo, dark around the tomcat and light around the black cat, more light along their outline, and the tomcat in a lighter grey of his own
 
 ## 0.20.0 (2026-12-05)
 
