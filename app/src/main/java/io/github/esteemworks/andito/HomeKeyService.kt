@@ -101,6 +101,7 @@ class HomeKeyService : AccessibilityService() {
         registerReceiver(off, IntentFilter(OFF), RECEIVER_NOT_EXPORTED)
         systemHome = Data.systemHome(this)
         visitEnded = KeyState.visitEndedThisBoot(this)
+        lastFront = KeyState.lastFrontThisBoot(this)
         Log.i(TAG, "home key service connected, system home is $systemHome, shown since the start: ${shown()}, up ${SystemClock.elapsedRealtime() / 1000} s")
         // Switched on by the user, just now, from the setup of this app: back to it.
         if (KeyState.setupPending(this)) goHome()
@@ -116,6 +117,31 @@ class HomeKeyService : AccessibilityService() {
         // goes by what it has seen instead: right after a restart nothing but the home screen is in
         // front, until the user opens an app. Once an app was opened, the service leaves it alone.
         later.post(look)
+        // After an update of this app Android takes this home screen away and shows its own, before
+        // this service is back to see it. Nothing new comes to the front after that, so nothing led
+        // Home back here until an app was opened (seen on a Grundig, 05.12.2026). So if this home
+        // screen was the last thing in front when the service went, it comes back now, and once more
+        // a little later should the TV's own home screen have come up after it.
+        if (lastFront == packageName && shown() && active() && !visiting()) {
+            Log.i(TAG, "connected again with this home screen last in front, bringing it back")
+            goHome()
+            later.postDelayed({ if (!backInFront && !appOpened && active() && !visiting()) goHome() }, 3_000)
+        }
+    }
+
+    /** The last app this service saw in front: this home screen, the system's, or one the user can open. Kept on disk too. */
+    private var lastFront: String? = null
+
+    /** True once this home screen was seen in front since the service connected. */
+    private var backInFront = false
+
+    private val canOpen = HashMap<String, Boolean>()
+
+    private fun sawInFront(pkg: String) {
+        if (pkg == packageName) backInFront = true
+        if (pkg == lastFront) return
+        lastFront = pkg
+        KeyState.inFront(this, pkg)
     }
 
     private val later = Handler(Looper.getMainLooper())
@@ -153,10 +179,13 @@ class HomeKeyService : AccessibilityService() {
         val home = systemHome ?: return
         val pkg = event.packageName?.toString() ?: return
         // A wanted visit to the system's home screen ends when something else comes to the front.
+        val opens = pkg != packageName && pkg != home.packageName && canOpen.getOrPut(pkg) { openable(pkg) }
         if (pkg != home.packageName && pkg != packageName && pkg != "com.android.systemui") {
             endVisit()
-            if (!appOpened && openable(pkg)) appOpened = true
+            if (opens) appOpened = true
         }
+        // Panels, dialogs and the installer's question are not counted: what lies under them stays.
+        if (pkg == packageName || pkg == home.packageName || opens) sawInFront(pkg)
         // Only the home screen itself, not a panel or dialog of the same app.
         if (pkg != home.packageName || event.className?.toString() !in homeClasses) return
         if (visiting() || !active()) return
@@ -238,4 +267,12 @@ object KeyState {
 
     /** When the service last saw a visit end since the TV started, on the uptime clock; 0 for never. */
     fun visitEndedThisBoot(context: Context) = serviceStore(context).let { if (it.getInt("boot", -2) == boot(context)) it.getLong("visitEnded", 0L) else 0L }
+
+    /** The Home key service saw [pkg] come to the front: this home screen, the system's, or an app. */
+    fun inFront(context: Context, pkg: String) {
+        serviceStore(context).edit().putInt("frontBoot", boot(context)).putString("front", pkg).apply()
+    }
+
+    /** What the service last saw in front since the TV started; null for nothing yet. */
+    fun lastFrontThisBoot(context: Context): String? = serviceStore(context).let { if (it.getInt("frontBoot", -2) == boot(context)) it.getString("front", null) else null }
 }

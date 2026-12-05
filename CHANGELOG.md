@@ -7,6 +7,7 @@ release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on 
 
 - Long lists show where you are: a thin track with a light grip at the right edge of the glass, in all apps and in the settings. It appears while the list moves and fades out after a second; a list that fits shows none. As in Laterna, after the family's TV stylesheet
 - A look at the TV's own home screen from the settings ("Open once") now ends for good when another app comes up. Before, after an update or a restart of Andito's service, Home could lead once more to the TV's own home screen, until an app was opened
+- After an update, Andito comes back by itself if it was on the screen. Android shows its own home screen while an app is updated, and Home used to stay there until an app was opened
 
 ## 0.20.0 (2026-12-05)
 
