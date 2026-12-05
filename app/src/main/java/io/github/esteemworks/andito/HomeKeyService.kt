@@ -68,14 +68,21 @@ class HomeKeyService : AccessibilityService() {
             return setOfNotNull(home.className, target)
         }
 
-    /** When this service last saw a wanted visit to the system's home screen end, on the uptime clock. */
+    /**
+     * When this service last saw a wanted visit to the system's home screen end, on the uptime clock.
+     * Kept on disk as well: held only in memory, a new process of the service (after an update, or
+     * when Android had stopped it) took a visit long over for one still going on, and Home led once
+     * to the system's home screen, until an app was opened (seen on a Grundig, 01.12.2026).
+     */
     private var visitEnded = 0L
 
     /** True while the user looks at the system's home screen on purpose, from the settings. */
     private fun visiting() = KeyState.visitSince(this) > visitEnded
 
     private fun endVisit() {
+        if (!visiting()) return
         visitEnded = SystemClock.elapsedRealtime()
+        KeyState.visitEnded(this, visitEnded)
     }
 
     /** True once this home screen has been on the screen since the TV started. */
@@ -93,6 +100,7 @@ class HomeKeyService : AccessibilityService() {
         // Not exported from Android 13 on; earlier versions ignore the flag, as they ignored it before.
         registerReceiver(off, IntentFilter(OFF), RECEIVER_NOT_EXPORTED)
         systemHome = Data.systemHome(this)
+        visitEnded = KeyState.visitEndedThisBoot(this)
         Log.i(TAG, "home key service connected, system home is $systemHome, shown since the start: ${shown()}, up ${SystemClock.elapsedRealtime() / 1000} s")
         // Switched on by the user, just now, from the setup of this app: back to it.
         if (KeyState.setupPending(this)) goHome()
@@ -178,7 +186,8 @@ class HomeKeyService : AccessibilityService() {
  * What the home screen tells the Home key service, across the two processes: whether a wanted
  * visit to the system's home screen is going on, and whether this home screen has been on the
  * screen since the TV started. Only the home screen writes it, so neither process can write over
- * what the other one wrote.
+ * what the other one wrote. The end of a visit is the one thing the service writes, into a file
+ * of its own that the home screen never touches.
  *
  * No wall clock: right after a restart the TV's clock can be far off until it has the time from
  * the network, and "shown after the start" judged by it said yes when the answer was no (seen on
@@ -218,4 +227,15 @@ object KeyState {
     fun visitSince(context: Context) = if (thisBoot(context)) store(context).getLong("visitSince", 0L) else 0L
 
     fun shownThisBoot(context: Context) = thisBoot(context) && store(context).getBoolean("shown", false)
+
+    /** Written by the Home key service alone, in its own process. */
+    private fun serviceStore(context: Context) = context.getSharedPreferences("keys-service", Context.MODE_PRIVATE)
+
+    /** The Home key service saw the wanted visit end. Written at once: rare, and the process may go soon after. */
+    fun visitEnded(context: Context, at: Long) {
+        serviceStore(context).edit().putInt("boot", boot(context)).putLong("visitEnded", at).commit()
+    }
+
+    /** When the service last saw a visit end since the TV started, on the uptime clock; 0 for never. */
+    fun visitEndedThisBoot(context: Context) = serviceStore(context).let { if (it.getInt("boot", -2) == boot(context)) it.getLong("visitEnded", 0L) else 0L }
 }
