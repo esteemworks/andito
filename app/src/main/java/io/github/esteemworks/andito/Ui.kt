@@ -764,7 +764,10 @@ class Section(
  * at either end of the list that is the whole margin.
  */
 class PageScroller(context: Context, private val above: Int, private val below: Int) : ScrollView(context) {
+    private val track = ScrollTrack(this)
+
     init {
+        // The platform's bar stays off: where one is shows the family's track instead, see [ScrollTrack].
         isVerticalScrollBarEnabled = false
         overScrollMode = View.OVER_SCROLL_NEVER
         // A scroll view takes the focus itself when nothing inside it can. On a page with nothing
@@ -777,6 +780,103 @@ class PageScroller(context: Context, private val above: Int, private val below: 
         rect.top -= above
         rect.bottom += below
         return super.computeScrollDeltaToGetChildRectOnScreen(rect)
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        if (t != oldt) track.wake()
+    }
+
+    override fun draw(canvas: Canvas) {
+        super.draw(canvas)
+        // The canvas still stands where the content is scrolled to; the track belongs to the window.
+        canvas.save()
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        track.draw(canvas, whole = computeVerticalScrollRange(), seen = height, rolled = scrollY)
+        canvas.restore()
+    }
+
+    override fun onDetachedFromWindow() {
+        track.stop()
+        super.onDetachedFromWindow()
+    }
+}
+
+/**
+ * Where one is in a long list (the kit's TV stylesheet, "Scroll track"; design "Scroll-Anzeige",
+ * 04.12.2026, as Laterna has it): a thin track at the inner right edge of the glass with a light
+ * grip. It shows while the list moves and fades out after a second of rest; a list that fits shows
+ * none. Drawn by its list over the content in the same pass, no layer of its own. It takes no
+ * focus and no key.
+ */
+class ScrollTrack(private val host: View) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private var shown = 0f
+    private var out: ValueAnimator? = null
+    private val rest = Runnable {
+        out = ValueAnimator.ofFloat(shown, 0f).apply {
+            duration = Motion.ms(OUT_MS)
+            interpolator = Motion.easeOut
+            addUpdateListener { shown = it.animatedValue as Float; host.invalidate() }
+            start()
+        }
+    }
+
+    /** The list moved: the track is there at once and stays until the list has rested a while. */
+    fun wake() {
+        out?.cancel()
+        out = null
+        shown = 1f
+        host.removeCallbacks(rest)
+        host.postDelayed(rest, REST_MS)
+        host.invalidate()
+    }
+
+    fun stop() {
+        host.removeCallbacks(rest)
+        out?.cancel()
+        out = null
+        shown = 0f
+    }
+
+    /**
+     * Draws into the list's window, from its top left: [whole] px long, [seen] of it in the window,
+     * [rolled] scrolled away above it.
+     */
+    fun draw(canvas: Canvas, whole: Int, seen: Int, rolled: Int) {
+        if (shown <= 0f || whole <= seen + 1) return
+        val width = S.f(WIDTH)
+        val x = host.width - S.f(INSET_END) - width
+        val from = S.f(PAD_TOP)
+        val to = host.height - S.f(PAD_BOTTOM)
+        val length = to - from
+        if (length <= 0f) return
+        val grip = maxOf(S.f(GRIP_MIN), length * seen / whole)
+        val at = from + (length - grip) * (rolled.toFloat() / (whole - seen)).coerceIn(0f, 1f)
+        val radius = width / 2
+        // The text's color carries the track, so it reads on dark glass and on light.
+        paint.color = Look.TEXT
+        paint.alpha = (TRACK_ALPHA * shown).toInt()
+        rect.set(x, from, x + width, to)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.alpha = (GRIP_ALPHA * shown).toInt()
+        rect.set(x, at, x + width, at + grip)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+    }
+
+    private companion object {
+        const val WIDTH = 4f
+        const val GRIP_MIN = 48f
+        /** From the glass's inner edge; the lists of the sheets run to the edge of their glass. */
+        const val INSET_END = 22f
+        const val PAD_TOP = 44f
+        /** Clear of the lower fade (56), so the grip at the end of the list is never half sunk in the glass. */
+        const val PAD_BOTTOM = 64f
+        const val TRACK_ALPHA = 0x1F
+        const val GRIP_ALPHA = 0x8C
+        const val REST_MS = 1000L
+        const val OUT_MS = 300
     }
 }
 
