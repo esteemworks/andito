@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.software.leanback" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Reads what other apps offer for the home screen: channels, programs, watch next.
+         READ_TV_LISTINGS is granted once over adb: pm grant io.github.esteemworks.andito android.permission.READ_TV_LISTINGS -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <!-- To load the pictures the apps name for their programs, and to ask GitHub for a newer release
+         of Andito (once a day, switchable under Settings, About). Nothing about the user is sent. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To install an update of Andito, or the family's app manager, when the user chooses it under About.
+         Android asks the user once to allow it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional, given over adb only: lets "Use as home screen" switch the accessibility service
+         on and off by itself. Without it the switch opens the TV's accessibility settings. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Own pictures as the background, read from a folder named "Andito" (or "TV Home", the name it had before). Nothing is written. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <!-- To find the home screen that came with the TV, for the way back to it -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- The search of the TV, opened from the bar -->
+        <intent>
+            <action android:name="android.search.action.GLOBAL_SEARCH" />
+        </intent>
+        <provider android:authorities="android.media.tv" />
+        <!-- The TV's settings, to find its accessibility page for switching on the Home key service.
+             Not every TV answers the accessibility intent (a Grundig did not, 18.11.2026). -->
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <package android:name="com.android.tv.settings" />
+        <!-- The family's app manager, which installs Andito's updates once it is on the TV -->
+        <package android:name="io.github.esteemworks.apps" />
+    </queries>
+
+    <application
+        android:banner="@mipmap/app_banner"
+        android:icon="@mipmap/app_icon"
+        android:label="@string/app_name"
+        android:theme="@style/Home">
+
+        <!-- Shows up as a normal TV app, and can hold the Home role. The role is given over adb:
+             cmd role add-role-holder android.app.role.HOME io.github.esteemworks.andito -->
+        <activity
+            android:name=".HomeActivity"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:stateNotNeeded="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- How the family's apps and their app manager find each other: Andito answers with its About page -->
+            <intent-filter>
+                <action android:name="io.github.esteemworks.action.APP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android's answer to an installation started under About -->
+        <receiver android:name=".InstallResult" android:exported="false" />
+
+        <!-- Puts this home screen in front of the system's one when that comes up. Takes no keys.
+             Runs in a small process of its own. It reads no window content. -->
+        <service
+            android:name=".HomeKeyService"
+            android:exported="true"
+            android:process=":keys"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_key_service" />
+        </service>
+
+        <!-- Tells the family's other apps the colors of this home screen, so they can take them (Laterna does).
+             Read only, nothing but colors and whether this is the home screen, so no permission guards it. In the
+             Home key service's small process, which lives while this app is the home screen. -->
+        <provider
+            android:name=".LookProvider"
+            android:authorities="io.github.esteemworks.andito.look"
+            android:exported="true"
+            android:process=":keys" />
+    </application>
+
+</manifest>

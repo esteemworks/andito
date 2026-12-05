@@ -1,0 +1,164 @@
+# Andito's releases: a tag v<versionName> (such as v0.20.0) builds the signed APK, checks its signing certificate and
+# publishes it with the notes from CHANGELOG.md, SHA256SUMS.txt and esteemworks-app.json (EsteemWorks.Kit,
+# STANDARD.md, section 11), which puts Andito into the family's catalog once the repository is public. Started by
+# hand, it builds the same files as a test and keeps them as run artifacts, without a release.
+name: Andito release
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: andito-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of Andito's signing certificate (CN=EsteemWorks Andito). A build signed with any other key fails.
+  CERT_SHA256: 6a1b667b4ec059291f323f4595b5378cd0b202be12fe603db4c198c880e29794
+  # The tags of section 11 this build was tried on. The repository's topics should carry the same.
+  TAGS: android-tv google-tv
+  # The app id Andito had before it got its name; the family's app manager offers to replace it.
+  REPLACES: local.tvhome
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Version
+        id: version
+        run: |
+          name=$(grep -m1 'versionName = ' app/build.gradle.kts | awk -F'"' '{print $2}')
+          code=$(grep -m1 'versionCode = ' app/build.gradle.kts | awk '{print $3}')
+          min=$(grep -m1 'minSdk = ' app/build.gradle.kts | awk '{print $3}')
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$name" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $name in app/build.gradle.kts: expected v$name"
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "min=$min" >> "$GITHUB_OUTPUT"
+          echo "Andito $name ($code), minSdk $min"
+
+      - name: Signing
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+        run: |
+          if [[ -z "$SIGNING_KEY" ]]; then echo "::error::The signing secrets are missing"; exit 1; fi
+          echo "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/andito.p12"
+          {
+            echo "storeFile=$RUNNER_TEMP/andito.p12"
+            echo "storePassword=$KEY_STORE_PASSWORD"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew --console=plain :app:assembleRelease
+
+      - name: Check signature and collect
+        run: |
+          rm -f keystore.properties "$RUNNER_TEMP/andito.p12"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          name="${{ steps.version.outputs.name }}"
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/Andito-$name.apk"
+          "$apksigner" verify "out/Andito-$name.apk"
+          sha=$("$apksigner" verify --print-certs "out/Andito-$name.apk" | awk '/certificate SHA-256 digest/ {print $NF; exit}')
+          if [[ "$sha" != "$CERT_SHA256" ]]; then
+            echo "::error::Andito-$name.apk is signed with $sha, not with Andito's key"
+            exit 1
+          fi
+          if [[ -f art/banner-320x180.png ]]; then cp art/banner-320x180.png out/Andito-banner.png; fi
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+
+      - name: Notes and catalog file
+        run: |
+          name="${{ steps.version.outputs.name }}"
+          # The CHANGELOG section "## <name> ..." up to the next "## ".
+          awk -v v="$name" '$0 ~ "^## " v "( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed 's/\r$//' > out/NOTES.md
+          if [[ "$GITHUB_REF_TYPE" == "tag" && ! -s out/NOTES.md ]]; then
+            echo "::error::CHANGELOG.md has no section \"## $name\""
+            exit 1
+          fi
+          python3 - "$name" "${{ steps.version.outputs.code }}" "${{ steps.version.outputs.min }}" <<'EOF'
+          import datetime, hashlib, json, os, sys
+          name, code, min_sdk = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+          apk = f"Andito-{name}.apk"
+          digest = hashlib.sha256(open(f"out/{apk}", "rb").read()).hexdigest()
+          notes = open("out/NOTES.md", encoding="utf-8").read().strip()
+          android = {
+              "package": "io.github.esteemworks.andito",
+              "versionCode": code,
+              "minSdk": min_sdk,
+              "certificateSha256": os.environ["CERT_SHA256"],
+              "replaces": os.environ["REPLACES"].split(),
+              "files": [{"abi": "universal", "asset": apk, "sha256": digest}],
+          }
+          if os.path.exists("out/Andito-banner.png"):
+              android["banner"] = "Andito-banner.png"
+          manifest = {
+              "schema": 1,
+              "id": "andito",
+              "name": {"en": "Andito Launcher", "de": "Andito Launcher"},
+              "summary": {
+                  "en": "A calm home screen for Android TV, with pictures that follow the day",
+                  "de": "Ein ruhiger Startbildschirm für Android TV, mit Bildern, die dem Tag folgen",
+              },
+              "version": name,
+              "released": datetime.date.today().isoformat(),
+              "prerelease": "-" in name,
+              "notes": {"en": notes},
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "builds": [{"os": "android", "tags": os.environ["TAGS"].split(), "android": android}],
+          }
+          json.dump(manifest, open("out/esteemworks-app.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          EOF
+          cat out/esteemworks-app.json
+
+      - name: Compare topics and tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          topics=$(gh api "repos/$GITHUB_REPOSITORY/topics" --jq '.names[]' | sort | tr '\n' ' ')
+          for tag in $TAGS; do
+            if ! grep -qw -- "$tag" <<< "$topics"; then echo "::warning::The repository's topics lack the tag $tag"; fi
+          done
+
+      - name: Keep as artifacts (test run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Andito-${{ steps.version.outputs.name }}-test.${{ github.run_number }}
+          path: out/
+          retention-days: 7
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${{ steps.version.outputs.name }}"
+          banner=()
+          if [[ -f out/Andito-banner.png ]]; then banner=(out/Andito-banner.png); fi
+          gh release create "v$name" --title "Andito Launcher $name" --notes-file out/NOTES.md \
+            "out/Andito-$name.apk" out/SHA256SUMS.txt out/esteemworks-app.json "${banner[@]}"

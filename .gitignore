@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.keystore
+.idea/
+*.iml
+keystore.properties
+*.p12
+*.jks
+
+# Draft renders, made again by art/render.py (small.png stays as the comparison)
+art/drafts/*.png
+!art/drafts/small.png

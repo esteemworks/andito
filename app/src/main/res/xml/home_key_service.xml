@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Listens for the system's home screen coming to the front. Takes no keys.
+     It reads no window content.
+     The feedback type is visual, not generic: the home screen of the Grundig (Android TV 11,
+     tvlauncher 7.8.9) takes any service with generic feedback for an aid such as switch access
+     and then opens the menu of an app on a click instead of the app (01.12.2026). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackVisual"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/home_key_service"
+    android:notificationTimeout="0" />

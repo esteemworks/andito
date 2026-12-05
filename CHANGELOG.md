@@ -1,0 +1,88 @@
+# Changelog
+
+What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
+release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
+
+## 0.20.0 (2026-12-05)
+
+- The app has its name: Andito Launcher, app id `io.github.esteemworks.andito`, part of EsteemWorks. It installs beside TV Home (`local.tvhome`), which it replaces; favorites and settings do not come along by themselves
+- About after the family's standard: version, updates, the family's app manager, setup, privacy, licenses and the EsteemWorks wordmark
+- Updates from GitHub: once a day Andito asks for its newest release (switchable under About). An update is checked against its SHA-256 and Andito's signing key before Android installs it
+- "Get EsteemWorks" installs the family's app manager. Once it is on the TV, it installs Andito's updates and About opens it
+- Own pictures are read from a folder named `Andito`; a folder `TV Home` still counts
+- Releases are signed with Andito's own key and built by GitHub Actions
+- Its own banner and icon: a hallway of paper arches at night, the evening at its end
+- Tells the family's other apps its colors (read only, `io.github.esteemworks.andito.look`), so Laterna can look like the home screen
+- English and German, after the TV's language
+
+## 0.19.4 (2026-12-01)
+
+- Lisboa redrawn: the roofs of Lisbon at dusk. A grey tomcat lies on the ridge of a terracotta roof, a black cat sits beside him, strings of paper flags of the Santos Populares sway from a white chimney. Behind: houses running down to the river, Sao Vicente, the castle on its hill, the Tagus and the bridge before the light
+
+## 0.19.3 (2026-12-01)
+
+- New background Lisboa, a street on a hill over Lisbon (redrawn in 0.19.4)
+- A picture set from the workbench no longer comes back over your own choice after the app was rebuilt
+- On TVs with the classic Android TV home screen, a click opens the app again instead of its menu while Andito is the home screen
+- Continue watching reads on TVs whose store lacks a column
+
+## 0.19.0 (2026-11-20)
+
+- New background Woods: a clearing in a pine forest with a pond. A wild boar roots, a fish leaps, a gull glides across. Mist in the morning; after dark glowing mushrooms, fireflies and a shooting star now and then
+- The shadow of the tilted hour of the Shapes clock is no longer cut off
+- The clouds of Deco lose their pale band
+
+## 0.18.0 (2026-11-18)
+
+- New background Deco: a pastel coast at dusk with art deco hotels and neon, a long bridge over the water, palms, a speedboat and the sun low in the sea. The neon hums and flickers after dark
+- New color world Neon: coral, hot pink and violet. Settings, Picture, Colors
+
+## 0.17.3 (2026-11-18)
+
+- The bar at the top right moves from one width to the next in a single movement when you switch between its points
+
+## 0.17.2 (2026-11-18)
+
+- Eleven new clocks: Lens, Layers, Depth, Fill, Dots, Shapes, Cookie, Hands, Sun path, Poster and Float. Settings, Clock
+- The moving picture keeps moving behind menus, the settings and all apps, and their glass moves with it
+- Colors now sits on the Picture page, above the pictures. Use as home screen moved to the end of Home screen
+- Home leads to the first favorite, as Back does
+- On a settings page with nothing to choose, the focus stays on the back button
+- The minutes of the Poster clock stand on the same line as the hours
+
+## 0.16.4 (2026-11-18)
+
+- The moving picture keeps moving while you move around the home screen. Only the glass of bar and shelf waits a moment after a key
+
+## 0.16.3 (2026-11-18)
+
+- "Set up" works on TVs without a direct way to the accessibility page: a menu shows the steps instead of an error
+
+## 0.16.2 (2026-11-17)
+
+- "Set up" finds the TV's accessibility page on more TVs, through the TV's settings app itself
+
+## 0.16.1 (2026-11-17)
+
+- The accessibility service no longer touches any key of the remote
+- Home shows the TV's own home screen for a moment before Andito covers it
+
+## 0.16.0 (2026-11-17)
+
+- At first start the app asks whether to be the home screen. "Set up" opens the TV's accessibility settings and comes back by itself once the service is on
+- Switching "Use as home screen" off switches the accessibility service off too
+
+## 0.15.2 (2026-11-17)
+
+- The service that takes the Home button runs in its own small process, so key presses never wait for the home screen
+- After a restart the app comes to the front reliably
+
+## 0.15.1 (2026-11-17)
+
+- Set up without adb: on first start the app asks to read what other apps offer; Settings, About, Setup asks again
+
+## 0.15.0 (2026-11-17)
+
+- Thirteen layered paper backgrounds that move and follow the time of day: Bloom, Flow, Dunes, Glow, Plain, Peaks, Tide, Cumulus, Canopy, Koi, Skyline, Orbit and Contour
+- Top bar with Search, All apps, Inputs and Settings
+- Glass focus, settings and All apps in light and dark mode

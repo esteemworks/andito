@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts the user sees, in English. The German ones stand in values-de under the same names. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name" translatable="false">Andito</string>
+    <string name="home_key_service">Opens Andito when you press the Home button. It reads nothing from the screen and sends nothing anywhere.</string>
+
+    <!-- Use as home screen, and the steps to switch on the Home key service -->
+    <string name="home_ask_title">Use Andito as home screen?</string>
+    <string name="home_ask_set_up">Set up</string>
+    <string name="not_now">Not now</string>
+    <string name="home_now_on">Andito is now the home screen</string>
+    <string name="home_switch_on_here">Switch on Andito here. It brings you back.</string>
+    <string name="home_now_off">The Home button now opens the TV\'s own home screen</string>
+    <string name="setup_title">Switch on Andito</string>
+    <string name="setup_open_settings">Open TV settings</string>
+    <string name="setup_step_device">Then Device Preferences or System</string>
+    <string name="setup_step_accessibility">Then Accessibility</string>
+    <string name="setup_step_andito">Then Andito: On</string>
+
+    <!-- The bar -->
+    <string name="bar_search">Search</string>
+    <string name="all_apps">All apps</string>
+    <string name="bar_inputs">Inputs</string>
+    <string name="settings">Settings</string>
+    <string name="no_search">This TV has no search</string>
+    <string name="no_inputs">This TV reports no inputs</string>
+
+    <!-- The rows and their tiles -->
+    <string name="favorites">Favorites</string>
+    <string name="hold_hint">Hold OK on a tile for more</string>
+    <string name="continue_watching">Continue watching</string>
+    <string name="tile_favorite">%1$s, favorite</string>
+    <string name="arranging_favorites">Arranging favorites</string>
+    <string name="arranging_hint">OK picks up and puts down, the arrows move, Back when done</string>
+    <string name="more_in">More in %1$s</string>
+    <string name="time_left_hours">%1$d h %2$d min left</string>
+    <string name="time_left_minutes">%1$d min left</string>
+    <string name="cannot_open">This cannot be opened right now</string>
+    <string name="no_other_home">This TV has no other home screen</string>
+
+    <!-- The menus on OK held down -->
+    <string name="menu_open">Open</string>
+    <string name="menu_open_app">Open %1$s</string>
+    <string name="hide_entry">Hide this entry</string>
+    <string name="nothing_from">Nothing from %1$s here</string>
+    <string name="hide_row">Hide this row</string>
+    <string name="arrange_favorites">Arrange favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="app_info">App info</string>
+
+    <!-- All apps -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_hint">Hold OK on an app to move it or to make it a favorite.</string>
+    <string name="back">Back</string>
+
+    <!-- The state of an input -->
+    <string name="input_on">On</string>
+    <string name="input_standby">Standby</string>
+    <string name="input_not_connected">Not connected</string>
+
+    <!-- Settings: names of the rows and titles of the pages -->
+    <string name="general">General</string>
+    <string name="color_mode">Color mode</string>
+    <string name="light_from">Light from</string>
+    <string name="dark_from">Dark from</string>
+    <string name="accent">Accent</string>
+    <string name="background">Background</string>
+    <string name="picture">Picture</string>
+    <string name="next_picture">Next picture</string>
+    <string name="glass">Glass</string>
+    <string name="moving_picture">Moving picture</string>
+    <string name="home_screen">Home screen</string>
+    <string name="rows_from_your_apps">Rows from your apps</string>
+    <string name="clock">Clock</string>
+    <string name="use_as_home">Use as home screen</string>
+    <string name="tv">TV</string>
+    <string name="system_settings">System settings</string>
+    <string name="tv_own_home">The TV\'s own home screen</string>
+    <string name="open_once">Open once</string>
+    <string name="about">About</string>
+    <string name="about_andito">About Andito</string>
+    <string name="update_ready">Update ready</string>
+    <string name="colors">Colors</string>
+    <string name="pictures">Pictures</string>
+    <string name="privacy">Privacy</string>
+    <string name="licenses">Licenses</string>
+
+    <!-- Settings: the values to choose from -->
+    <string name="mode_auto">Like the day</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_dark">Dark</string>
+    <string name="like_picture">Like the picture</string>
+    <string name="my_pictures">My pictures</string>
+    <string name="photos_in_folder">%1$d in the folder %2$s</string>
+    <string name="photos_where">Put them into a folder named %1$s, on a USB stick or under Pictures on the TV</string>
+    <string name="turn_10">Every 10 minutes</string>
+    <string name="turn_60">Every hour</string>
+    <string name="turn_1440">Every day</string>
+    <string name="turn_never">Never, always the first</string>
+    <string name="glass_frosted">Frosted</string>
+    <string name="glass_soft">Soft</string>
+    <string name="glass_clear">Clear</string>
+    <string name="clock_stacked">Stacked</string>
+    <string name="clock_wide">In a line</string>
+    <string name="clock_small">Small</string>
+    <string name="shift_with_sun">With the sun</string>
+    <plurals name="shift_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <!-- Always several: the shift goes in half hours, and one day ago is "yesterday" -->
+    <string name="shift_minutes" tools:ignore="PluralsCandidate">%d minutes</string>
+    <string name="shift_earlier">%1$s earlier</string>
+    <string name="shift_later">%1$s later</string>
+    <!-- The name of the colors of an own picture, as the family's other apps get it -->
+    <string name="own_picture">Your picture</string>
+
+    <!-- Settings: what a page is for, at its top -->
+    <string name="intro_mode">Light by day and dark from the evening on, or always one of the two. The background changes with it.</string>
+    <string name="intro_light_shift">When the light look begins. With the sun that is sunrise. Move it if your room is bright earlier or later.</string>
+    <string name="intro_dark_shift">When the dark look begins. With the sun that is sunset. Move it if your room gets dark earlier or later.</string>
+    <string name="intro_world">The colors of the picture. The time of day shifts them a little.</string>
+    <string name="intro_accent">The color of the focus, the switches and the lines.</string>
+    <string name="intro_wallpaper">The picture behind everything. The drawn ones take the colors of the time of day.</string>
+    <string name="intro_photo_every">When the next picture from your folder takes its turn.</string>
+    <string name="intro_glass">How milky the glass over the picture is.</string>
+    <string name="intro_rows">What each app may show on the home screen.</string>
+    <string name="intro_about">Andito keeps everything on this TV: no account, no telemetry, no ads. It asks GitHub for updates and sends nothing about you. Made with AI.</string>
+
+    <!-- Rows from your apps -->
+    <string name="no_rows">No rows yet</string>
+    <string name="no_rows_detail">Apps offer their rows once they were opened</string>
+    <string name="other_apps">Other apps</string>
+    <string name="rows_all">All</string>
+    <string name="rows_none">None</string>
+    <string name="rows_some">%1$d of %2$d</string>
+    <string name="show_hidden">Show hidden entries again</string>
+
+    <!-- About -->
+    <string name="version">Version %1$s</string>
+    <string name="updates">Updates</string>
+    <string name="loading">Loading</string>
+    <string name="from_github_checked">From GitHub, checked against Andito\'s key</string>
+    <string name="update_ready_manager">Version %1$s. EsteemWorks installs it</string>
+    <string name="manager_not_open">EsteemWorks did not open</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="look_now">Look now</string>
+    <string name="last_looked">Last looked %1$s</string>
+    <string name="looked_today">today</string>
+    <string name="looked_yesterday">yesterday</string>
+    <string name="looked_days_ago" tools:ignore="PluralsCandidate">%d days ago</string>
+    <string name="up_to_date">Up to date</string>
+    <string name="look_for_updates">Look for updates</string>
+    <string name="look_for_updates_detail">Once a day, on GitHub</string>
+    <string name="esteemworks_apps">EsteemWorks apps</string>
+    <string name="manager_detail">Andito in the family\'s app manager</string>
+    <string name="get_esteemworks">Get EsteemWorks</string>
+    <string name="get_esteemworks_detail">The family\'s app manager, from GitHub. It keeps Andito and the other apps up to date</string>
+    <string name="setup">Setup</string>
+    <string name="home_button">Home button</string>
+    <string name="select_to_set_up">Select to set up</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="rows_from_apps">Rows from apps</string>
+    <string name="select_to_allow">Select to allow</string>
+    <string name="allowed">Allowed</string>
+    <string name="not_allowed">Not allowed</string>
+    <string name="own_pictures">Own pictures</string>
+    <string name="not_asked_yet">Not asked yet</string>
+    <string name="privacy_and_licenses">Privacy and licenses</string>
+    <string name="source_code">Source code</string>
+    <string name="github_unreachable">GitHub could not be reached. Try again later.</string>
+    <string name="allow_install">Allow Andito to install apps, then choose this again</string>
+    <string name="andito_up_to_date">Andito is up to date</string>
+
+    <!-- Installing an update -->
+    <string name="update_mismatch">The download did not match its release. Nothing was installed.</string>
+    <string name="update_unknown_app">Unknown app</string>
+    <string name="update_other_key">The download is signed with another key. Nothing was installed.</string>
+    <string name="update_failed">The update could not be loaded or installed. Try again later.</string>
+    <string name="not_installed">Not installed: %1$s</string>
+    <string name="tv_said_no">the TV said no</string>
+
+    <!-- Privacy, paragraph by paragraph. %1$s is the folder of own pictures, or the address of the repository. -->
+    <string name="privacy_1">Andito has no server of its own, no account, no telemetry and no ads. Everything it stores stays on this TV.</string>
+    <string name="privacy_2">It reads the apps on this TV and what they offer for the home screen, and, if you choose My pictures, the pictures in the folder %1$s. It writes nothing there.</string>
+    <string name="privacy_3">It loads the pictures that apps name for their programs, from the addresses the apps give. Once a day, while Look for updates is on, it asks GitHub for its newest release. GitHub sees the address of your network, as with any visit, and nothing else about you.</string>
+    <string name="privacy_4">With Use as home screen on, its accessibility service brings Andito to the front when the TV\'s own home screen comes up. It reads nothing from the screen, takes no keys and sends nothing anywhere.</string>
+    <string name="privacy_5">Made with AI: Andito was written with Claude by Anthropic under the author\'s direction and tested on real TVs. The app itself contains no AI.</string>
+    <string name="privacy_6">The full privacy policy: %1$s</string>
+
+    <!-- Licenses, paragraph by paragraph. %1$s is the address of the repository. -->
+    <string name="licenses_1">Andito Launcher: MIT License, copyright 2026 EsteemWorks.</string>
+    <string name="licenses_2">The font Bricolage Grotesque by Mathieu Triay: SIL Open Font License 1.1. The license comes with the app, beside the font.</string>
+    <string name="licenses_3">The outlines of the two cats in the picture Lisboa are traced from public domain drawings on Wikimedia Commons.</string>
+    <string name="licenses_4">The Kotlin standard library by JetBrains: Apache License 2.0.</string>
+    <string name="licenses_5">Everything else, the pictures, clocks and symbols included, is drawn in Andito\'s own code.</string>
+    <string name="licenses_6">The list with sources: %1$s, THIRD-PARTY-NOTICES.md</string>
+
+    <!-- Date patterns of the clocks (android.text.format.DateFormat). Each language orders day and month its own way. -->
+    <string name="date_long">EEEE d MMMM</string>
+    <string name="date_long_comma">EEEE, d MMMM</string>
+    <string name="date_short">EEE d MMM</string>
+    <string name="date_short_comma">EEE, d MMMM</string>
+    <string name="date_day_month">d MMMM</string>
+    <string name="date_day_month_short">d MMM</string>
+</resources>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0e2c"/>
+      <stop offset="0.6" stop-color="#151c52"/>
+      <stop offset="1" stop-color="#26307c"/>
+    </linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8f5e"/>
+      <stop offset="0.5" stop-color="#ffbd85"/>
+      <stop offset="1" stop-color="#ffe4bd"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffa060" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="#ff8a50" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff8a50" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff4dc" stop-opacity="0.9"/>
+      <stop offset="0.35" stop-color="#ffe0b0" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffd09a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb677" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb677" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="endLight" cx="0.5" cy="0.62" r="0.62">
+      <stop offset="0" stop-color="#fff6e2"/>
+      <stop offset="0.38" stop-color="#ffc98f"/>
+      <stop offset="0.75" stop-color="#ff9a5f"/>
+      <stop offset="1" stop-color="#e8714a"/>
+    </radialGradient>
+    <linearGradient id="glassFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="tileWarm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc48a"/>
+      <stop offset="1" stop-color="#e8653a"/>
+    </linearGradient>
+    <linearGradient id="tileBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fa4ff"/>
+      <stop offset="1" stop-color="#3f53c9"/>
+    </linearGradient>
+    <linearGradient id="tileTeal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fe3ee"/>
+      <stop offset="1" stop-color="#178ca0"/>
+    </linearGradient>
+    <linearGradient id="nightHill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c63d9"/>
+      <stop offset="1" stop-color="#2c3a9c"/>
+    </linearGradient>
+    <filter id="paper" x="-10%" y="-20%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="-6" stdDeviation="9" flood-color="#000010" flood-opacity="0.45"/>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000010" flood-opacity="0.5"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+    </filter>
+    <clipPath id="frame"><rect width="1024" height="1024" rx="225"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1024" height="1024" fill="url(#sky)"/>
+    <circle cx="465" cy="244" r="3.3" fill="#dfe4ff" opacity="0.53"/>
+    <circle cx="520" cy="255" r="1.9" fill="#dfe4ff" opacity="0.56"/>
+    <circle cx="640" cy="337" r="1.8" fill="#dfe4ff" opacity="0.45"/>
+    <circle cx="109" cy="344" r="2.8" fill="#dfe4ff" opacity="0.32"/>
+    <circle cx="986" cy="406" r="2.8" fill="#dfe4ff" opacity="0.61"/>
+    <circle cx="175" cy="26" r="2.6" fill="#dfe4ff" opacity="0.33"/>
+    <circle cx="207" cy="117" r="1.7" fill="#dfe4ff" opacity="0.53"/>
+    <circle cx="453" cy="357" r="2.5" fill="#dfe4ff" opacity="0.62"/>
+    <circle cx="512" cy="285" r="2.4" fill="#dfe4ff" opacity="0.44"/>
+    <circle cx="798.72" cy="151.36" r="51.2" fill="#fff0d6"/>
+    <circle cx="798.72" cy="151.36" r="163.84" fill="url(#sunGlow)" opacity="0.6"/>
+    <path d="M0 520 C256.0 417.6 512.0 499.52 716.8 438.08 S1024 499.52 1024 520 V1024 H0 Z" fill="url(#nightHill)" filter="url(#paper)"/>
+    <path d="M0 622.4 C307.2 540.48 563.2 642.88 819.2 571.2 S1024 601.92 1024 622.4 V1024 H0 Z" fill="#2d3ca6" filter="url(#paper)"/>
+    <path d="M0 724.8 C204.8 673.6 460.8 765.76 716.8 704.3199999999999 S1024 724.8 1024 745.28 V1024 H0 Z" fill="#1c2675" filter="url(#paper)"/>
+    <rect x="110" y="600" width="804" height="300" rx="60.0" fill="url(#glassFill)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="3.6" filter="url(#lift)"/>
+    <rect x="153.5" y="645.0" width="210" height="210" rx="42.0" fill="url(#tileWarm)"/><circle cx="258.5" cy="737.4" r="29.4" fill="#fff3dc"/><path d="M153.5 796.2 Q258.5 750.0 363.5 792.0 V813.0 Q363.5 855.0 321.5 855.0 H195.5 Q153.5 855.0 153.5 813.0 Z" fill="#b24c33"/><rect x="133.3" y="624.8" width="250.3" height="250.3" rx="62.2" fill="none" stroke="#ffffff" stroke-width="12.6"/><rect x="407.0" y="645.0" width="210" height="210" rx="42.0" fill="url(#tileBlue)"/><circle cx="512.0" cy="750.0" r="42.0" fill="#e8ecff"/><circle cx="530.9" cy="737.4" r="35.7" fill="#5568d8"/><rect x="660.5" y="645.0" width="210" height="210" rx="42.0" fill="url(#tileTeal)"/><path d="M698.3 750.0 q33.6 -29.4 67.2 0 t67.2 0" fill="none" stroke="#eafcff" stroke-width="14.7" stroke-linecap="round"/>
+    <rect width="1024" height="1024" filter="url(#grain)"/>
+  </g>
+</svg>

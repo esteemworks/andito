@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0e2c"/>
+      <stop offset="0.6" stop-color="#151c52"/>
+      <stop offset="1" stop-color="#26307c"/>
+    </linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8f5e"/>
+      <stop offset="0.5" stop-color="#ffbd85"/>
+      <stop offset="1" stop-color="#ffe4bd"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffa060" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="#ff8a50" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff8a50" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff4dc" stop-opacity="0.9"/>
+      <stop offset="0.35" stop-color="#ffe0b0" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffd09a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb677" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb677" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="endLight" cx="0.5" cy="0.62" r="0.62">
+      <stop offset="0" stop-color="#fff6e2"/>
+      <stop offset="0.38" stop-color="#ffc98f"/>
+      <stop offset="0.75" stop-color="#ff9a5f"/>
+      <stop offset="1" stop-color="#e8714a"/>
+    </radialGradient>
+    <linearGradient id="glassFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="tileWarm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc48a"/>
+      <stop offset="1" stop-color="#e8653a"/>
+    </linearGradient>
+    <linearGradient id="tileBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fa4ff"/>
+      <stop offset="1" stop-color="#3f53c9"/>
+    </linearGradient>
+    <linearGradient id="tileTeal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fe3ee"/>
+      <stop offset="1" stop-color="#178ca0"/>
+    </linearGradient>
+    <linearGradient id="nightHill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c63d9"/>
+      <stop offset="1" stop-color="#2c3a9c"/>
+    </linearGradient>
+    <filter id="paper" x="-10%" y="-20%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="-6" stdDeviation="9" flood-color="#000010" flood-opacity="0.45"/>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000010" flood-opacity="0.5"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+    </filter>
+    
+  </defs>
+  <g>
+    <rect width="1920" height="1080" fill="url(#sky)"/>
+    <circle cx="467" cy="347" r="2.3" fill="#dfe4ff" opacity="0.60"/>
+    <circle cx="1196" cy="59" r="1.6" fill="#dfe4ff" opacity="0.72"/>
+    <circle cx="508" cy="161" r="3.4" fill="#dfe4ff" opacity="0.54"/>
+    <circle cx="1593" cy="306" r="2.8" fill="#dfe4ff" opacity="0.38"/>
+    <circle cx="1282" cy="58" r="3.0" fill="#dfe4ff" opacity="0.60"/>
+    <circle cx="586" cy="39" r="3.2" fill="#dfe4ff" opacity="0.54"/>
+    <circle cx="763" cy="501" r="2.4" fill="#dfe4ff" opacity="0.77"/>
+    <circle cx="1672" cy="78" r="1.8" fill="#dfe4ff" opacity="0.41"/>
+    <circle cx="1835" cy="282" r="2.7" fill="#dfe4ff" opacity="0.45"/>
+    <circle cx="974" cy="252" r="2.2" fill="#dfe4ff" opacity="0.59"/>
+    <circle cx="1282" cy="118" r="3.1" fill="#dfe4ff" opacity="0.78"/>
+    <circle cx="1721" cy="361" r="2.9" fill="#dfe4ff" opacity="0.41"/>
+    <circle cx="1583" cy="364" r="2.1" fill="#dfe4ff" opacity="0.33"/>
+    <circle cx="186" cy="500" r="2.3" fill="#dfe4ff" opacity="0.38"/>
+    <circle cx="573" cy="481" r="3.2" fill="#dfe4ff" opacity="0.32"/>
+    <circle cx="1175" cy="47" r="2.9" fill="#dfe4ff" opacity="0.47"/>
+    <circle cx="602" cy="66" r="2.7" fill="#dfe4ff" opacity="0.32"/>
+    <circle cx="391" cy="265" r="2.7" fill="#dfe4ff" opacity="0.38"/>
+    <circle cx="100" cy="541" r="2.2" fill="#dfe4ff" opacity="0.78"/>
+    <circle cx="1706" cy="247" r="2.4" fill="#dfe4ff" opacity="0.56"/>
+    <circle cx="1231" cy="377" r="2.6" fill="#dfe4ff" opacity="0.61"/>
+    <circle cx="1788" cy="324" r="2.4" fill="#dfe4ff" opacity="0.66"/>
+    <circle cx="467" cy="201" r="3.4" fill="#dfe4ff" opacity="0.56"/>
+    <circle cx="1051" cy="27" r="2.3" fill="#dfe4ff" opacity="0.59"/>
+    <circle cx="58" cy="389" r="2.7" fill="#dfe4ff" opacity="0.33"/>
+    <circle cx="1199" cy="300" r="2.8" fill="#dfe4ff" opacity="0.48"/>
+    <g><path d="M0 915 C384.0 865 864.0 875 1152.0 900 S1728.0 870 1920 890 V1080 H0 Z" fill="#28348a" filter="url(#paper)"/><path d="M0 915 C384.0 865 864.0 875 1152.0 900 S1728.0 870 1920 890" fill="none" stroke="#8c9cff" stroke-width="3" stroke-opacity="0.35"/></g>
+    <ellipse cx="470" cy="600" rx="600" ry="480" fill="url(#glow)"/>
+    <path d="M200.0 965.0 V445.0 A270.0 270.0 0 0 1 740.0 445.0 V965.0 Z" fill="#141b52"/>
+    <path d="M200.0 965.0 V445.0 A270.0 270.0 0 0 1 740.0 445.0 V965.0 Z" fill="none" stroke="#ffc690" stroke-opacity="0.14" stroke-width="3"/>
+    <path d="M270.2 965.0 V485.4 A199.8 199.8 0 0 1 669.8 485.4 V965.0 Z" fill="#212c78" filter="url(#lift)"/>
+    <path d="M270.2 965.0 V485.4 A199.8 199.8 0 0 1 669.8 485.4 V965.0 Z" fill="none" stroke="#ffc690" stroke-opacity="0.24" stroke-width="3"/>
+    <path d="M322.1 965.0 V528.6 A147.9 147.9 0 0 1 617.9 528.6 V965.0 Z" fill="#3243a6" filter="url(#lift)"/>
+    <path d="M322.1 965.0 V528.6 A147.9 147.9 0 0 1 617.9 528.6 V965.0 Z" fill="none" stroke="#ffc690" stroke-opacity="0.34" stroke-width="3"/>
+    <clipPath id="end470965"><path d="M360.6 965.0 V571.9 A109.4 109.4 0 0 1 579.4 571.9 V965.0 Z"/></clipPath>
+    <g clip-path="url(#end470965)" filter="url(#lift)">
+      <rect x="251.17904000000001" y="462.51576000000006" width="437.64191999999997" height="502.48423999999994" fill="url(#dusk)"/>
+      <circle cx="470" cy="760.46312" r="153.174672" fill="url(#sunGlow)"/>
+      <circle cx="470" cy="760.46312" r="48.140611199999995" fill="#fff3dc"/>
+      <path d="M251.17904000000001 798.46312 C360.58952 748.46312 448.117904 778.46312 513.764192 763.46312 S645.056768 793.46312 688.82096 768.46312 V965 H251.17904000000001 Z" fill="#f2946a"/>
+      <path d="M251.17904000000001 838.46312 C338.707424 808.46312 426.235808 848.46312 491.882096 823.46312 S623.174672 818.46312 688.82096 843.46312 V965 H251.17904000000001 Z" fill="#dc6c45" filter="url(#paper)"/>
+      <path d="M251.17904000000001 898.46312 C382.471616 868.46312 470 908.46312 557.528384 878.46312 S688.82096 888.46312 688.82096 893.46312 V965 H251.17904000000001 Z" fill="#b24c33" filter="url(#paper)"/>
+    </g>
+        <path d="M0 975 C288.0 950 672.0 945 960.0 955 S1536.0 990 1920 965 V1080 H0 Z" fill="#1b2468" filter="url(#paper)"/><path d="M0 975 C288.0 950 672.0 945 960.0 955 S1536.0 990 1920 965" fill="none" stroke="#8c9cff" stroke-width="3" stroke-opacity="0.22"/>
+    <path d="M0 1045 C480.0 1020 960.0 1035 1344.0 1025 S1728.0 1040 1920 1030 V1080 H0 Z" fill="#10164a" filter="url(#paper)"/><path d="M0 1045 C480.0 1020 960.0 1035 1344.0 1025 S1728.0 1040 1920 1030" fill="none" stroke="#8c9cff" stroke-width="3" stroke-opacity="0.14"/>
+    <path d="M360.0 965 L580.0 965 L723.0 1080 L217.00000000000003 1080 Z" fill="url(#spill)"/>
+    <text x="860" y="650" font-family="'Bricolage Grotesque', sans-serif" font-weight="800" font-size="250" letter-spacing="-3.8" fill="#f5f3ff">Andito</text>
+    <rect width="1920" height="1080" filter="url(#grain)"/>
+  </g>
+</svg>
