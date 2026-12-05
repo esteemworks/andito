@@ -345,10 +345,11 @@ object Lisboa : Picture("lisboa", "Lisboa") {
         catHalo(canvas, body, glow = false)
         Wallpaper.shadow(canvas, body, 2f, 4f, 4f, Look.wallShadow * 0.9f)
         val p = paint()
-        // A plain grey of his own, lighter than the walls behind him; mixed far into the colors of the
-        // picture he took on the tone of the houses and vanished among them.
-        val grey0 = if (Look.light) mix(Color.rgb(150, 154, 162), light, 0.3f) else mix(Color.rgb(178, 180, 190), Look.wall3, if (night) 0.3f else 0.4f)
-        val grey1 = if (Look.light) Color.rgb(70, 74, 82) else mix(Color.rgb(84, 86, 96), Look.wall3, 0.45f)
+        // A plain grey of his own, lighter than the walls behind him, with only a touch of the picture's
+        // colors: mixed far into them he took on the tone of the houses and vanished among them. The
+        // share in mix() is that of the grey (in 0.20.1 it was read the other way, and he came out lilac).
+        val grey0 = if (Look.light) mix(Color.rgb(150, 154, 162), light, 0.7f) else mix(Color.rgb(178, 180, 190), Look.wall3, if (night) 0.7f else 0.6f)
+        val grey1 = if (Look.light) Color.rgb(70, 74, 82) else mix(Color.rgb(84, 86, 96), Look.wall3, 0.55f)
         p.shader = LinearGradient(0f, y, 0f, y + s, grey0, grey1, Shader.TileMode.CLAMP)
         canvas.drawPath(body, p)
         p.shader = null

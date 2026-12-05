@@ -3,6 +3,10 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.20.2 (2026-12-05)
+
+- Lisboa: the grey tomcat is a light grey again, set off from the houses behind him. In 0.20.1 he came out lilac, in the tone of the walls
+
 ## 0.20.1 (2026-12-05)
 
 - Long lists show where you are: a thin track with a light grip at the right edge of the glass, in all apps and in the settings. It appears while the list moves and fades out after a second; a list that fits shows none. As in Laterna, after the family's TV stylesheet
