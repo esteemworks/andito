@@ -44,6 +44,15 @@ android {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
+        // For measuring how long the pictures take: not debuggable, so the code runs as in a release
+        // build, but it installs beside the release like a debug build. See the README.
+        create("bench") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-bench"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {

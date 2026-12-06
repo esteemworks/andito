@@ -110,6 +110,9 @@ The app is `app/build/outputs/apk/debug/app-debug.apk`, signed with the developm
 Its app id ends in `.dev` (`io.github.esteemworks.andito.dev`), so it installs beside a release build instead of
 replacing it.
 
+`gradlew.bat assembleBench` builds the same app id, not debuggable, as a release build runs, for measuring how long the
+pictures take (`full size drawn in` in the log). `run-as` does not work with it; it may be profiled with `simpleperf`.
+
 A release build is signed only when `keystore.properties` lies beside `settings.gradle.kts` (never committed):
 
 ```
