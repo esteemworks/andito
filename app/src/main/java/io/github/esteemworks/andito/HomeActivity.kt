@@ -519,6 +519,8 @@ class HomeActivity : Activity() {
         val kinds = Wallpaper.kinds.filter { which == "all" || which == it }
         io.execute {
             try {
+                // The picture of the screen first, if it is still being drawn: both set the colors.
+                coming?.get()
                 for (kind in kinds) {
                     val sheet = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(sheet)
@@ -589,6 +591,73 @@ class HomeActivity : Activity() {
         return made
     }
 
+    /** Counts the screens built, so a picture drawn for one that has gone since is let go. */
+    private var comingTurn = 0
+
+    /** True while the screen stands on the plain ground and its picture is being drawn, see [comingPicture]. */
+    private var pictureComing = false
+
+    /** The drawing of the picture that is coming; the workbench waits for it, so it borrows no colors meanwhile. */
+    @Volatile private var coming: java.util.concurrent.Future<*>? = null
+
+    /**
+     * The picture of a screen that is built now, when it is not kept and has to be drawn first.
+     * Some pictures take the TV a second or two to draw, and on the screen's own thread that held
+     * up the first start, long enough for the system to take the app for hung (06.12.2026). So the
+     * screen stands at once, on the plain ground of the picture's colors, the picture is drawn away
+     * from the screen and fades in when it is there, as a new light of the day does.
+     */
+    private fun comingPicture(): Bitmap {
+        val turn = comingTurn
+        val kind = drawnKind()
+        val glass = prefs.glass
+        pictureComing = true
+        coming = io.submit {
+            val made = try {
+                drawnPicture(kind)
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "no memory to draw the picture")
+                null
+            } catch (e: Exception) {
+                Log.w(TAG, "could not draw the picture", e)
+                null
+            } ?: return@submit
+            val soft = Wallpaper.blur(made, glass)
+            ui.post {
+                if (isDestroyed || turn != comingTurn) {
+                    made.recycle()
+                    soft.recycle()
+                    return@post
+                }
+                // Into the blurred copy that is there, not a new one: every glass built so far holds that one.
+                fun change() {
+                    pictureComing = false
+                    Canvas(blurred).drawBitmap(soft, null, Rect(0, 0, blurred.width, blurred.height), Paint(Paint.FILTER_BITMAP_FLAG))
+                    soft.recycle()
+                    picture?.recycle()
+                    picture = made
+                    if (glassNow == null) return
+                    val plain = backdrop.still
+                    bake()
+                    // The plain ground as it was baked is shown no more: some eight megabytes, let go at once.
+                    if (plain !== backdrop.still) plain?.recycle()
+                }
+                // Not baked yet (glassNow comes with the baking): the screen is still being laid out, and its baking takes this picture.
+                if (glassNow == null) return@post change()
+                fadeInto(quick = false) {
+                    if (!isDestroyed && turn == comingTurn) {
+                        change()
+                    } else {
+                        made.recycle()
+                        soft.recycle()
+                    }
+                }
+            }
+        }
+        // The size of a picture does not matter for a plain ground, only its shape: its blurred copy comes out as large as the picture's.
+        return Bitmap.createBitmap(640, 640 * screenH / screenW, Bitmap.Config.ARGB_8888).apply { eraseColor(Look.wallBase) }
+    }
+
     private fun pictureFile(kind: String, phase: Phase): java.io.File {
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -646,6 +715,8 @@ class HomeActivity : Activity() {
                 // are until the new look takes their place, whole. Only a picture that is drawn
                 // for the first time needs the new colors before that.
                 val (_, phase) = Look.kindAt(prefs, Sun.phase(prefs.lightShift, prefs.darkShift))
+                // A picture still being drawn for the screen has the colors set: they are not changed under it.
+                coming?.get()
                 var drawn = photo ?: keptPicture(drawnKind(), phase)
                 if (drawn == null) {
                     lookKey()
@@ -781,7 +852,9 @@ class HomeActivity : Activity() {
         // At the full size of the screen: the picture is drawn once and then only shown, so the
         // sharper edges cost nothing while the screen is in use.
         // Own pictures chosen but none there: Bloom stands in, so the screen is never bare.
-        val drawn = ready?.first ?: photo ?: drawnPicture(if (prefs.wallpaper == "photos") "bloom" else prefs.wallpaper)
+        comingTurn++
+        pictureComing = false
+        val drawn = ready?.first ?: photo ?: keptPicture(drawnKind(), Look.phase) ?: comingPicture()
         picture = drawn
         blurred = ready?.second ?: Wallpaper.blur(drawn, prefs.glass)
 
@@ -834,7 +907,8 @@ class HomeActivity : Activity() {
         placeShelf()
         source.recycle()
         picture = null
-        prepareScene()
+        // The plain ground of a picture still being drawn does not move: the picture will, once it is there.
+        if (!pictureComing) prepareScene()
         onBaked?.invoke()
         onBaked = null
     }
