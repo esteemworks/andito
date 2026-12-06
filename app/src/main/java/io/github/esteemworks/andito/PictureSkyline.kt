@@ -467,7 +467,9 @@ object Skyline : Picture("skyline", "Skyline") {
         shade.maskFilter = BlurMaskFilter(12f, BlurMaskFilter.Blur.NORMAL)
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
         canvas.drawCircle(sun.x, sun.y + 8f, sun.r, shade)
-        p.shader = RadialGradient(sun.x - sun.r * 0.25f, sun.y - sun.r * 0.25f, sun.r * 1.3f, sun.color, sun.rim, Shader.TileMode.CLAMP)
+        // The gradient's middle is kept off the middle of a pixel: a pixel exactly there came out black or
+        // white on the Chromecast, a speck in the disc on the workbench's half-size sheets.
+        p.shader = RadialGradient(sun.x - sun.r * 0.25f + 0.3f, sun.y - sun.r * 0.25f + 0.3f, sun.r * 1.3f, sun.color, sun.rim, Shader.TileMode.CLAMP)
         canvas.drawCircle(sun.x, sun.y, sun.r, p)
     }
 

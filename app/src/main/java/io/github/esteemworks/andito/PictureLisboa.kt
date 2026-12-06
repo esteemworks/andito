@@ -150,7 +150,9 @@ object Lisboa : Picture("lisboa", "Lisboa") {
         shade.maskFilter = BlurMaskFilter(12f, BlurMaskFilter.Blur.NORMAL)
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
         canvas.drawCircle(lx, ly + 8f, lr, shade)
-        far.shader = RadialGradient(lx - lr * 0.25f, ly - lr * 0.25f, lr * 1.3f, light, rim, Shader.TileMode.CLAMP)
+        // The gradient's middle is kept off the middle of a pixel: a pixel exactly there came out black or
+        // white on the Chromecast, a speck in the disc on the workbench's half-size sheets.
+        far.shader = RadialGradient(lx - lr * 0.25f + 0.3f, ly - lr * 0.25f + 0.3f, lr * 1.3f, light, rim, Shader.TileMode.CLAMP)
         canvas.drawCircle(lx, ly, lr, far)
 
         // Everything far sits a little higher, so the terraces have room to step down to the river:
