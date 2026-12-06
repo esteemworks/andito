@@ -776,6 +776,26 @@ class PageScroller(context: Context, private val above: Int, private val below: 
         isFocusable = false
     }
 
+    /** The last row the remote reaches. Below it stand only facts, see the Kit's Readouts. */
+    private fun lastControl(): View? = getChildAt(0)?.getFocusables(View.FOCUS_DOWN)?.lastOrNull()
+
+    private fun end() = ((getChildAt(0)?.height ?: 0) - height).coerceAtLeast(0)
+
+    /** With the focus on the last control the list shows its end, so the facts below it are seen. */
+    override fun requestChildFocus(child: View?, focused: View?) {
+        super.requestChildFocus(child, focused)
+        if (focused != null && focused === lastControl()) post { if (focused.hasFocus() || focused.isFocused) smoothScrollTo(0, end()) }
+    }
+
+    /** Facts longer than the window: Down on the last control scrolls on while the focus stays (Kit, Readouts). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && findFocus() != null && findFocus() === lastControl()) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && scrollY < end()) smoothScrollTo(0, (scrollY + height - above - below).coerceAtMost(end()))
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
         rect.top -= above
         rect.bottom += below

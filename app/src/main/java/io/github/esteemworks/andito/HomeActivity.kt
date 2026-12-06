@@ -13,7 +13,9 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.session.MediaController
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -48,6 +50,8 @@ class HomeActivity : Activity() {
     private companion object {
         const val FAVORITES = "#favorites"
         const val CONTINUE = "#continue"
+        /** The tag of the keys laid under the Now playing chip. */
+        const val CONTROLS = "#controls"
 
         /** What a start from the workbench may carry to set, see [freshFromWorkbench]. */
         val WORKBENCH = listOf("clock", "mode", "motion", "wallpaper", "world", "sheet")
@@ -119,13 +123,14 @@ class HomeActivity : Activity() {
         screenH = size.y
         S.k = size.x / 1920f
         Motion.read(this)
+        nowPlaying = NowPlaying(this) { showPlaying(it) }
         // The shelf is up for as long as one is in it. Leaving it for the bar, the inputs or the
         // settings, lets it down again, like Back does (16.11.2026). One listener for the
         // window: the screen is built anew now and then, the window stays.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
             // Not while the rows are being built anew: taking them away sends the focus to the bar
             // for a moment, and that is nobody leaving the shelf.
-            if (now != null && raised && !refilling && ::bar.isInitialized && now.isInside(bar)) setRaised(false)
+            if (now != null && raised && !refilling && ::bar.isInitialized && (now.isInside(bar) || nowChip?.let(now::isInside) == true)) setRaised(false)
             syncBar()
         }
         // For looking at a clock from the workbench: am start ... --es clock stacked, wide or small
@@ -397,11 +402,13 @@ class HomeActivity : Activity() {
         ui.postDelayed(minute, 60_000)
         onScreen = true
         syncMotion()
+        syncNowPlaying()
     }
 
     override fun onPause() {
         onScreen = false
         syncMotion()
+        syncNowPlaying()
         endArrange()
         ui.removeCallbacks(minute)
         super.onPause()
@@ -417,6 +424,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         if (watchingPackages) unregisterReceiver(packages)
+        nowPlaying?.stop()
         dropVeil()
         stopScene()
         ui.removeCallbacksAndMessages(null)
@@ -766,6 +774,7 @@ class HomeActivity : Activity() {
         openers.clear()
         sheet = null
         appsView = null
+        playKey = null
 
         val started = SystemClock.elapsedRealtime()
         // At the full size of the screen: the picture is drawn once and then only shown, so the
@@ -781,6 +790,7 @@ class HomeActivity : Activity() {
         backdrop = SceneView(this).apply { still = drawn }
         home.addView(backdrop, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         buildClock()
+        buildNowChip()
         buildBar()
         buildShelf()
         root.addView(home, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -818,6 +828,7 @@ class HomeActivity : Activity() {
         // The bar grows and shrinks with the point that has the focus, so it draws its glass and
         // its shadow itself, like the shelf, and is not painted into the picture.
         bar.goLive(frame, ownShadow = true)
+        nowChip?.goLive(frame, ownShadow = true)
         shelf.goLive(frame, ownEdge = false, ownShadow = true)
         edges.goLive(frame, shelf.left, shelfTop, screenW, screenH)
         placeShelf()
@@ -853,6 +864,7 @@ class HomeActivity : Activity() {
         backdrop.open.add(Rect(shelf.left + shelf.width - 2, top + round, screenW, screenH))
         edges.moved(top)
         showRows()
+        placeNowChip()
         backdrop.invalidate()
         shelf.invalidate()
     }
@@ -1025,6 +1037,7 @@ class HomeActivity : Activity() {
         if (glassToo) {
             if (!hidden) {
                 bar.invalidate()
+                if (nowChip?.visibility == View.VISIBLE) nowChip?.invalidate()
                 clockChip?.invalidate()
                 faceClock?.refresh()
                 shelf.invalidate()
@@ -1352,6 +1365,261 @@ class HomeActivity : Activity() {
         })
     }
 
+    // ----- now playing -----
+
+    private var nowPlaying: NowPlaying? = null
+    private var playing: Playing? = null
+    private var nowChip: GlassPanel? = null
+    private var nowLine: View? = null
+    private var playKey: ImageView? = null
+
+    /**
+     * What plays, in a chip of glass under the clock (canvas TV Home Backgrounds, NowPlaying,
+     * 06.12.2026): cover, title, artist, app and a thin line for how far the piece has come. It
+     * stands where nothing else does, so the picture keeps its middle, and only while the shelf
+     * rests: coming up, the shelf covers that place.
+     */
+    private fun buildNowChip() {
+        val chip = GlassPanel(this, blurred, S.f(30f))
+        chip.foreground = FocusPlate(S.f(30f)).apply { alpha = 0 }
+        chip.isFocusable = true
+        chip.isClickable = true
+        var fade: android.animation.ObjectAnimator? = null
+        chip.setOnFocusChangeListener { _, has -> fade = fadeRing(chip.foreground, has, fade) }
+        chip.setOnClickListener { playing?.let(::openPlaying) }
+        chip.setOnLongClickListener {
+            if (playing != null) openControls(chip)
+            true
+        }
+        chip.visibility = View.GONE
+        home.addView(chip, FrameLayout.LayoutParams(S.px(600), S.px(116)).apply {
+            leftMargin = S.px(90)
+            topMargin = S.px(400)
+        })
+        nowChip = chip
+        fillNowChip()
+    }
+
+    private fun fillNowChip() {
+        val chip = nowChip ?: return
+        val now = playing
+        chip.removeAllViews()
+        nowLine = null
+        if (now == null) {
+            if (chip.hasFocus()) focusHome()
+            chip.visibility = View.GONE
+            return
+        }
+        val app = labels[now.pkg] ?: apps.firstOrNull { it.pkg == now.pkg }?.label ?: now.pkg
+        chip.contentDescription = getString(R.string.np_chip, now.title)
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(S.px(18), 0, S.px(26), 0)
+        }
+        val side = S.px(NowPlaying.COVER)
+        line.addView(ImageView(this).apply {
+            if (now.cover != null) setImageBitmap(now.cover) else {
+                // No cover: the app's own icon on a quiet plate.
+                background = plate(alpha(Look.TEXT, 0.12f), S.f(16f))
+                appIcon(now.pkg)?.let { setImageDrawable(it) }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(S.px(12), S.px(12), S.px(12), S.px(12))
+            }
+        }, LinearLayout.LayoutParams(side, side))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun one(text: String, size: Int, color: Int, bold: Boolean, top: Int) = words.addView(label(this, text, size, color, bold).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = S.px(top) })
+        one(now.title, 30, Look.TEXT, true, 0)
+        now.artist?.let { one(it, 23, Look.TEXT_SOFT, false, 2) }
+        one(if (now.playing) app else getString(R.string.now_playing_paused, app), 20, alpha(Look.TEXT, 0.6f), false, 6)
+        line.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = S.px(20) })
+        chip.addView(line, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (now.progress() >= 0) {
+            val progress = object : View(this) {
+                private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(Look.TEXT, 0.18f) }
+                private val done = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.TEXT }
+                override fun onDraw(canvas: Canvas) {
+                    val r = height / 2f
+                    canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, track)
+                    val share = playing?.progress() ?: return
+                    if (share > 0) canvas.drawRoundRect(0f, 0f, width * share, height.toFloat(), r, r, done)
+                }
+            }
+            chip.addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, S.px(4), Gravity.BOTTOM).apply {
+                leftMargin = S.px(18)
+                rightMargin = S.px(26)
+                bottomMargin = S.px(12)
+            })
+            nowLine = progress
+        }
+        chip.visibility = View.VISIBLE
+        placeNowChip()
+    }
+
+    /** The chip is there while the shelf rests and goes as it comes up. */
+    private fun placeNowChip() {
+        val chip = nowChip ?: return
+        if (playing == null) return
+        chip.alpha = 1f - rowsShown()
+    }
+
+    /** The line moves on once a second while the music plays and the screen shows. */
+    private val nowTick = object : Runnable {
+        override fun run() {
+            nowLine?.invalidate()
+            if (playing?.playing == true && onScreen) ui.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun showPlaying(now: Playing?) {
+        val same = now != null && now.sameAs(playing)
+        playing = now
+        if (!same) {
+            fillNowChip()
+            syncMarks()
+            playKey?.let { setPlayKey(it) }
+            if (now == null && overlays.lastOrNull()?.tag == CONTROLS) closeTop()
+        }
+        ui.removeCallbacks(nowTick)
+        nowTick.run()
+    }
+
+    /** The favorite of the app that plays carries a small mark that moves with the music. */
+    private fun syncMarks() {
+        val row = favoriteSection()?.row ?: return
+        val pkg = playing?.pkg
+        for (i in 0 until row.childCount) {
+            val tile = row.getChildAt(i) as? Tile ?: continue
+            val mark = (0 until tile.childCount).map { tile.getChildAt(it) }.filterIsInstance<PlayingMark>().firstOrNull()
+            if (pkg != null && tile.tag == pkg) {
+                val m = mark ?: PlayingMark(this).also {
+                    tile.addView(it, FrameLayout.LayoutParams(S.px(38), S.px(32), Gravity.BOTTOM or Gravity.START).apply {
+                        leftMargin = S.px(12)
+                        bottomMargin = S.px(12)
+                    })
+                }
+                m.moving = playing?.playing == true && onScreen
+            } else if (mark != null) tile.removeView(mark)
+        }
+    }
+
+    /** OK on the chip: the app that plays, at the screen it names for its music. */
+    private fun openPlaying(now: Playing) {
+        val shown = now.controller.sessionActivity
+        if (shown != null) try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val options = android.app.ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                shown.send(this, 0, null, null, null, null, options.toBundle())
+            } else shown.send()
+            return
+        } catch (e: Exception) {
+            Log.w(TAG, "the session's own screen did not open", e)
+        }
+        open(packageManager.getLeanbackLaunchIntentForPackage(now.pkg) ?: packageManager.getLaunchIntentForPackage(now.pkg))
+    }
+
+    private fun setPlayKey(view: ImageView) {
+        val on = playing?.playing == true
+        view.setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play_solid)
+        (view.parent as? View)?.contentDescription = getString(if (on) R.string.np_pause else R.string.np_play)
+    }
+
+    /**
+     * Holding OK on the chip lays Previous, Play or Pause and Next under it. Left and right choose,
+     * Back closes. It stays open while the keys are used, so a piece can be skipped twice.
+     */
+    private fun openControls(anchor: View) {
+        val catcher = Backing(this).apply { isClickable = true }
+        catcher.tag = CONTROLS
+        catcher.setOnClickListener { closeTop() }
+        val panel = GlassPanel(this, blurred, S.f(28f), tint = Look.GLASS_MENU, sheen = true)
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(S.px(14), 0, S.px(14), 0)
+        }
+        fun key(symbol: Int, name: Int, act: (MediaController.TransportControls) -> Unit): ImageView {
+            val glyph = icon(this, symbol, 30, Look.TEXT)
+            val button = FrameLayout(this).apply {
+                focusLook(Color.TRANSPARENT, S.f(20f), Color.TRANSPARENT)
+                contentDescription = getString(name)
+                addView(glyph, FrameLayout.LayoutParams(S.px(30), S.px(30), Gravity.CENTER))
+                setOnClickListener { playing?.controller?.transportControls?.let(act) }
+            }
+            line.addView(button, LinearLayout.LayoutParams(S.px(68), S.px(68)).apply { if (line.childCount > 0) leftMargin = S.px(14) })
+            return glyph
+        }
+        key(R.drawable.ic_previous, R.string.np_previous) { it.skipToPrevious() }
+        val play = key(R.drawable.ic_play_solid, R.string.np_play) { if (playing?.playing == true) it.pause() else it.play() }
+        key(R.drawable.ic_next, R.string.np_next) { it.skipToNext() }
+        setPlayKey(play)
+        playKey = play
+        panel.addView(line, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val place = IntArray(2)
+        anchor.getLocationInWindow(place)
+        val w = S.px(14 + 68 * 3 + 14 * 2 + 14)
+        val h = S.px(96)
+        val left = place[0]
+        val top = place[1] + anchor.height + S.px(20)
+        catcher.addView(panel, FrameLayout.LayoutParams(w, h).apply {
+            leftMargin = left
+            topMargin = top
+        })
+        catcher.around(SoftShadow.floating(S.f(28f)), left, top, left + w, top + h)
+        catcher.depth = 1f
+        show(catcher, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT), play.parent as View)
+        catcher.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                if (playKey === play) playKey = null
+            }
+        })
+        if (Motion.allowed) {
+            panel.pivotX = 0f
+            panel.pivotY = 0f
+            panel.scaleX = 0.95f
+            panel.scaleY = 0.95f
+            panel.alpha = 0f
+            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.ms(Motion.MENU)).setInterpolator(Motion.easeOut).withLayer().start()
+            android.animation.ObjectAnimator.ofFloat(catcher, "depth", 0f, 1f).setDuration(Motion.ms(Motion.MENU)).start()
+        }
+    }
+
+    /** Listens to what plays while the screen shows, if switched on and allowed. */
+    private fun syncNowPlaying() {
+        val np = nowPlaying ?: return
+        if (prefs.nowPlaying && onScreen) np.start() else {
+            np.stop()
+            if (!prefs.nowPlaying && playing != null) showPlaying(null)
+        }
+        syncMarks()
+        ui.removeCallbacks(nowTick)
+        if (onScreen) nowTick.run()
+    }
+
+    /**
+     * Notification access, which Now playing needs. Where the TV has a page for it, its first entry
+     * opens that page; Google TV has none, there it is given once over adb.
+     */
+    private fun allowNowPlaying() {
+        val anchor = barItems.lastOrNull()?.view ?: return
+        val component = android.content.ComponentName(this, NowPlayingService::class.java)
+        val page = (if (Build.VERSION.SDK_INT >= 30) reachable(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString()),
+        ) else null) ?: reachable(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        openMenu(anchor, listOfNotNull(
+            MenuItem(getString(R.string.np_allow_why), symbol = R.drawable.ic_info) {},
+            page?.let { MenuItem(getString(R.string.np_allow_settings), symbol = R.drawable.ic_gear) { open(it) } },
+            if (page == null) MenuItem(getString(R.string.np_allow_adb), symbol = R.drawable.ic_chevron_right) {} else null,
+            if (page == null) MenuItem("adb shell " + getString(R.string.np_allow_command)) {} else null,
+        ), width = 1100, title = getString(R.string.np_allow_title))
+    }
+
     // ----- data -----
 
     private var lastContinuing: List<Program> = emptyList()
@@ -1497,6 +1765,7 @@ class HomeActivity : Activity() {
         // Holding OK is the one thing here nobody finds by trying. It is said until it was done once.
         if (!prefs.knowsHold) favoriteRow.say(getString(R.string.favorites), null, getString(R.string.hold_hint), marked = false)
         addSection(favoriteRow)
+        syncMarks()
 
         // The rows below are built one per frame, the first two at once. All of them in one go is
         // some two hundred tiles and held the screen for a moment.
@@ -2338,7 +2607,8 @@ class HomeActivity : Activity() {
     }
 
     private fun backButton(action: () -> Unit) = FrameLayout(this).apply {
-        focusLook(Look.LAYER, S.f(36f))
+        // A rounded square, never a disc: the family draws no control as a circle or pill (Kit, tv/STYLESHEET.md, Rules, 06.12.2026).
+        focusLook(Look.LAYER, S.f(20f))
         contentDescription = getString(R.string.back)
         layoutParams = LinearLayout.LayoutParams(S.px(72), S.px(72))
         addView(icon(context, R.drawable.ic_back, 32, Look.TEXT), FrameLayout.LayoutParams(S.px(32), S.px(32), Gravity.CENTER))
@@ -2467,8 +2737,14 @@ class HomeActivity : Activity() {
         // A long list sinks into the lower edge of the glass instead of ending in the middle of a row.
         panel.addView(LowerFade(panel), FrameLayout.LayoutParams(MATCH_PARENT, S.px(56), Gravity.BOTTOM))
         flipped = null
-        // A page of choices opens on the one that is chosen, not at the top of the list.
-        val target = focusTag?.let { list.findViewWithTag<View>(it) }?.takeIf { it.isFocusable } ?: chosenRow?.takeIf { it.isFocusable } ?: firstFocusable(list)
+        // A page opened anew starts at the top, on its first row (Kit, tv/STYLESHEET.md, Rules, 06.12.2026).
+        // Only going back lands on the row one came from ([focusTag]). The one exception: a page that
+        // is nothing but a choice opens on the entry that is chosen. Background is more than that,
+        // its colors stand above the pictures: opened on the chosen picture, Leon stood low in the
+        // page with no quick way up (06.12.2026).
+        val onlyChoice = page != null && page != "wallpaper"
+        val target = focusTag?.let { list.findViewWithTag<View>(it) }?.takeIf { it.isFocusable }
+            ?: chosenRow?.takeIf { onlyChoice && it.isFocusable } ?: firstFocusable(list)
         (target ?: panel).requestFocus()
         // Another page comes from the side it lies on: deeper from the right, back from the left.
         // The same page filled again, after a switch, stands still.
@@ -2597,6 +2873,16 @@ class HomeActivity : Activity() {
                 fillSheet(null, "showContinue")
                 load()
             }
+            // On only when it really works: switched on and the TV lets this app see what plays.
+            val hearing = prefs.nowPlaying && nowPlaying?.allowed() == true
+            settingRow(card, getString(R.string.now_playing), symbol = R.drawable.ic_play, toggle = hearing, tag = "nowPlaying") {
+                if (hearing) prefs.nowPlaying = false else {
+                    prefs.nowPlaying = true
+                    if (nowPlaying?.allowed() != true) allowNowPlaying()
+                }
+                syncNowPlaying()
+                if (overlays.lastOrNull() === sheet) fillSheet(null, "nowPlaying")
+            }
             settingRow(card, getString(R.string.rows_from_your_apps), symbol = R.drawable.ic_rows, tag = "rows") { fillSheet("rows", null) }
             settingRow(card, getString(R.string.clock), symbol = R.drawable.ic_clock, value = clocks[prefs.clock] ?: getString(R.string.clock_stacked), tag = "clock") { fillSheet("clock", null) }
             // Set once and then left alone, so it stands last, not at the top of the settings (18.11.2026).
@@ -2630,21 +2916,23 @@ class HomeActivity : Activity() {
     private fun aboutPage(list: LinearLayout) {
         val ready = Updates.ready(this, prefs)
         val manager = Updates.managerInstalled(this)
-        group(list, null) { card ->
-            settingRow(card, "Andito Launcher", getString(R.string.version, version()), picture = appIcon(packageName), action = null)
-        }
+        // Every control first, by relevance; what the remote does not reach comes after them as plain
+        // facts (Kit, tv/STYLESHEET.md, Rules and Readouts, 06.12.2026). The version is the update row's
+        // subtitle: before, it stood in a card of its own above it, and the focus skipped that card.
+        val versionLine = getString(R.string.version, version())
         group(list, getString(R.string.updates)) { card ->
             when {
-                updating -> settingRow(card, getString(R.string.loading), getString(R.string.from_github_checked), symbol = R.drawable.ic_sparkle, tag = "update", action = null)
+                updating -> settingRow(card, getString(R.string.loading), versionLine, symbol = R.drawable.ic_sparkle, tag = "update", way = false) {}
                 // With the manager on the TV it installs Andito's updates, so it stays their installer.
-                ready && manager -> settingRow(card, getString(R.string.update_ready), getString(R.string.update_ready_manager, prefs.updateName), symbol = R.drawable.ic_sparkle, tag = "update") {
+                ready && manager -> settingRow(card, getString(R.string.update_ready), getString(R.string.update_ready_manager, prefs.updateName) + "\n" + versionLine, symbol = R.drawable.ic_sparkle, tag = "update") {
                     if (!Updates.openManager(this)) Toast.makeText(this, R.string.manager_not_open, Toast.LENGTH_LONG).show()
                 }
-                ready -> settingRow(card, getString(R.string.update_to, prefs.updateName), getString(R.string.from_github_checked), symbol = R.drawable.ic_sparkle, tag = "update") {
+                ready -> settingRow(card, getString(R.string.update_to, prefs.updateName), getString(R.string.from_github_checked) + "\n" + versionLine, symbol = R.drawable.ic_sparkle, tag = "update") {
                     runUpdate(packageName, Updates.REPO)
                 }
                 else -> settingRow(
-                    card, getString(R.string.look_now), if (prefs.updateChecked > 0) getString(R.string.last_looked, lookedWhen(prefs.updateChecked)) else null,
+                    card, getString(R.string.look_now),
+                    if (prefs.updateChecked > 0) versionLine + "\n" + getString(R.string.last_looked, lookedWhen(prefs.updateChecked)) else versionLine,
                     symbol = R.drawable.ic_search, value = if (prefs.updateChecked > 0) getString(R.string.up_to_date) else null, tag = "update",
                 ) { lookNow() }
             }
@@ -2661,28 +2949,30 @@ class HomeActivity : Activity() {
                 runUpdate(Updates.MANAGER, Updates.MANAGER_REPO)
             }
         }
-        // What this screen needs from the TV, and whether it has it. When the TV's own home
-        // screen shows up one day, the reason stands here.
+        // What this screen needs from the TV. What is still missing is a row that sets it up; what
+        // is given already is a fact at the end. When the TV's own home screen shows up one day,
+        // the reason stands here.
         val service = serviceOn() && prefs.useAsHome
         val listings = listingsAllowed()
-        group(list, getString(R.string.setup)) { card ->
-            settingRow(
-                card, getString(R.string.home_button), if (service) null else getString(R.string.select_to_set_up),
-                symbol = R.drawable.ic_home, value = getString(if (service) R.string.on else R.string.off), tag = "homeButton",
-                action = if (service) null else ({ turnHomeOn() }),
-            )
-            settingRow(
-                card, getString(R.string.rows_from_apps), if (listings) null else getString(R.string.select_to_allow),
-                symbol = R.drawable.ic_rows, value = getString(if (listings) R.string.allowed else R.string.not_allowed), tag = "listings",
-                action = if (listings) null else ({ askListings() }),
-            )
-            settingRow(card, getString(R.string.own_pictures), symbol = R.drawable.ic_picture, value = getString(if (Photos.allowed(this)) R.string.allowed else R.string.not_asked_yet), action = null)
+        val hears = nowPlaying?.allowed() == true
+        val photos = Photos.allowed(this)
+        if (!service || !listings || !hears) group(list, getString(R.string.setup)) { card ->
+            if (!service) settingRow(card, getString(R.string.home_button), getString(R.string.select_to_set_up), symbol = R.drawable.ic_home, value = getString(R.string.off), tag = "homeButton") { turnHomeOn() }
+            if (!listings) settingRow(card, getString(R.string.rows_from_apps), getString(R.string.select_to_allow), symbol = R.drawable.ic_rows, value = getString(R.string.not_allowed), tag = "listings") { askListings() }
+            if (!hears) settingRow(card, getString(R.string.now_playing), getString(R.string.select_to_allow), symbol = R.drawable.ic_play, value = getString(R.string.not_allowed), tag = "nowPlayingAccess") { allowNowPlaying() }
         }
         group(list, getString(R.string.privacy_and_licenses)) { card ->
             settingRow(card, getString(R.string.privacy), symbol = R.drawable.ic_hide, tag = "privacy") { fillSheet("privacy", null) }
             settingRow(card, getString(R.string.licenses), symbol = R.drawable.ic_info, tag = "licenses") { fillSheet("licenses", null) }
-            settingRow(card, getString(R.string.source_code), symbol = R.drawable.ic_open, value = "github.com/${Updates.REPO}", action = null)
         }
+        facts(list, getString(R.string.about), listOfNotNull(
+            "Andito Launcher" to version(),
+            if (service) getString(R.string.home_button) to getString(R.string.on) else null,
+            if (listings) getString(R.string.rows_from_apps) to getString(R.string.allowed) else null,
+            if (hears) getString(R.string.now_playing) to getString(R.string.allowed) else null,
+            getString(R.string.own_pictures) to getString(if (photos) R.string.allowed else R.string.not_asked_yet),
+            getString(R.string.source_code) to "github.com/${Updates.REPO}",
+        ))
         // The family by its wordmark, never on the icon.
         list.addView(ImageView(this).apply {
             setImageResource(if (Look.light) R.drawable.esteemworks_wordmark_light else R.drawable.esteemworks_wordmark_dark)
@@ -2710,6 +3000,7 @@ class HomeActivity : Activity() {
         getString(R.string.privacy_2, Photos.FOLDER),
         getString(R.string.privacy_3),
         getString(R.string.privacy_4),
+        getString(R.string.privacy_7),
         getString(R.string.privacy_5),
         getString(R.string.privacy_6, "github.com/${Updates.REPO}"),
     ).joinToString("\n\n")
@@ -2799,7 +3090,12 @@ class HomeActivity : Activity() {
     private fun rowApps(list: LinearLayout) {
         val pkgs = (offeringApps + continuingApps.filter { it !in offeringApps && labels.containsKey(it) }).filter { rowKeys(it).isNotEmpty() }
         if (pkgs.isEmpty()) {
-            group(list, null) { card -> settingRow(card, getString(R.string.no_rows), getString(R.string.no_rows_detail), symbol = R.drawable.ic_rows, action = null) }
+            // Nothing to choose: plain words on the glass, no card that looks like a row (Kit, Readouts).
+            list.addView(label(this, getString(R.string.no_rows), 28).apply { setPadding(S.px(8), 0, S.px(8), S.px(8)) })
+            list.addView(label(this, getString(R.string.no_rows_detail), 24, Look.TEXT_SOFT).apply {
+                setLineSpacing(S.f(6f), 1f)
+                setPadding(S.px(8), 0, S.px(8), 0)
+            })
             return
         }
         val parts = listOf(getString(R.string.favorites) to pkgs.filter { it in favorites }, getString(R.string.other_apps) to pkgs.filter { it !in favorites })
@@ -2886,6 +3182,26 @@ class HomeActivity : Activity() {
         list.addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
+    /**
+     * What the remote does not reach, after every control of the page (Kit, tv/STYLESHEET.md, Readouts,
+     * 06.12.2026): plain lines on the glass, the label soft on the left, the value on the right, no
+     * card, divider or chevron. In cards they looked like rows, and the focus skipped them.
+     */
+    private fun facts(list: LinearLayout, title: String, lines: List<Pair<String, String>>) {
+        if (lines.isEmpty()) return
+        list.addView(label(this, title, 24, Look.TEXT_SOFT).apply { setPadding(S.px(8), S.px(if (list.childCount == 0) 0 else 24), 0, S.px(8)) })
+        for ((name, value) in lines) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(S.px(24), 0, S.px(24), 0)
+            }
+            line.addView(label(this, name, 24, Look.TEXT_SOFT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            line.addView(label(this, value, 28, Look.TEXT).apply { setPadding(S.px(16), 0, 0, 0) })
+            list.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, S.px(56)))
+        }
+    }
+
     private fun settingRow(
         card: LinearLayout,
         title: String,
@@ -2897,6 +3213,8 @@ class HomeActivity : Activity() {
         symbol: Int? = null,
         picture: android.graphics.drawable.Drawable? = null,
         tag: String? = null,
+        /** False for a row that leads nowhere for the moment, as the update row while it loads: no chevron. */
+        way: Boolean = true,
         action: (() -> Unit)?,
     ) {
         // What stands at the head of the row, in a column of its own so that every name begins
@@ -2938,7 +3256,7 @@ class HomeActivity : Activity() {
             row.addView(icon(this, R.drawable.ic_check, 36, Look.ACCENT))
             chosenRow = row
         }
-        if (toggle == null && checked == null && action != null) row.addView(icon(this, R.drawable.ic_chevron_right, 32))
+        if (toggle == null && checked == null && action != null && way) row.addView(icon(this, R.drawable.ic_chevron_right, 32))
         if (action != null) {
             row.focusLook(Color.TRANSPARENT, S.f(16f), Color.TRANSPARENT)
             row.setOnClickListener {

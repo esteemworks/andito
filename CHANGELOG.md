@@ -3,6 +3,15 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.21.0 (2026-12-06)
+
+- Now playing: what plays on the TV, from any app that reports a media session (Spotify, YouTube Music, Plex, Jellyfin and others), shows in a chip of glass under the clock, with cover, title, artist, app and a thin line for how far the piece has come. OK opens the app; holding OK lays Previous, Play or Pause and Next under the chip. The favorite of the app that plays carries a small mark that moves with the music and stands still while it is paused. A paused piece goes after ten minutes
+- Now playing needs notification access, once: Settings or About, Setup, open the TV's page for it. It can be switched off in Settings. Andito reads no notification and listens only while the home screen shows
+- About puts every control first and the facts after them, as plain lines on the glass: nothing looks as if the remote could reach it when it cannot. The version is now the subtitle of the update row
+- A settings page opened anew starts at the top. Background used to open on the chosen picture, below its colors; a page that is only a choice still opens on the entry that is chosen
+- With the focus on the last row of a settings page, the page shows its end, and Down scrolls on to what stands below
+- The back button of the settings is a rounded square, no longer a disc, as the family's other controls
+
 ## 0.20.3 (2026-12-06)
 
 - The icon fills its circle on Google TV: no white shows at its corners any more. Andito has an adaptive icon now, the paper arches in the middle and the night sky to every edge, and one in a single colour for themed icons

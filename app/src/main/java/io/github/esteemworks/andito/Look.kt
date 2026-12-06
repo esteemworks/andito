@@ -80,6 +80,11 @@ class Prefs(context: Context, fresh: Boolean = false) {
         get() = flag("showContinue", true)
         set(value) = put("showContinue", value)
 
+    /** The chip under the clock with what plays, and the mark on its app's favorite. Needs notification access. */
+    var nowPlaying: Boolean
+        get() = flag("nowPlaying", true)
+        set(value) = put("nowPlaying", value)
+
     /** True once the TV was asked whether this app may read what other apps offer. Asked by itself once. */
     var listingsAsked: Boolean
         get() = flag("listingsAsked", false)

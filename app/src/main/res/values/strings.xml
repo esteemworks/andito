@@ -29,6 +29,18 @@
     <string name="favorites">Favorites</string>
     <string name="hold_hint">Hold OK on a tile for more</string>
     <string name="continue_watching">Continue watching</string>
+    <string name="now_playing">Now playing</string>
+    <string name="now_playing_paused">%1$s, paused</string>
+    <string name="np_previous">Previous</string>
+    <string name="np_play">Play</string>
+    <string name="np_pause">Pause</string>
+    <string name="np_next">Next</string>
+    <string name="np_chip">Now playing: %1$s</string>
+    <string name="np_allow_title">Allow Now playing</string>
+    <string name="np_allow_why">The TV shows what plays only to an app with notification access</string>
+    <string name="np_allow_settings">Open the page for it on this TV</string>
+    <string name="np_allow_adb">Or once over adb from a computer:</string>
+    <string name="np_allow_command" translatable="false">cmd notification allow_listener io.github.esteemworks.andito/.NowPlayingService</string>
     <string name="tile_favorite">%1$s, favorite</string>
     <string name="arranging_favorites">Arranging favorites</string>
     <string name="arranging_hint">OK picks up and puts down, the arrows move, Back when done</string>
@@ -187,6 +199,7 @@
     <string name="privacy_2">It reads the apps on this TV and what they offer for the home screen, and, if you choose My pictures, the pictures in the folder %1$s. It writes nothing there.</string>
     <string name="privacy_3">It loads the pictures that apps name for their programs, from the addresses the apps give. Once a day, while Look for updates is on, it asks GitHub for its newest release. GitHub sees the address of your network, as with any visit, and nothing else about you.</string>
     <string name="privacy_4">With Use as home screen on, its accessibility service brings Andito to the front when the TV\'s own home screen comes up. It reads nothing from the screen, takes no keys and sends nothing anywhere.</string>
+    <string name="privacy_7">With Now playing on and notification access allowed, Andito sees which piece plays in which app, with its title, artist and cover, while the home screen is shown. It reads no notification, keeps one small cover and nothing else, and sends nothing anywhere.</string>
     <string name="privacy_5">Made with AI: Andito was written with Claude by Anthropic under the author\'s direction and tested on real TVs. The app itself contains no AI.</string>
     <string name="privacy_6">The full privacy policy: %1$s</string>
 
