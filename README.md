@@ -24,6 +24,7 @@ Android TV (Android 11) and a Chromecast with Google TV (Android 14). Needs Andr
 | Favorites | your apps in your order. Hold OK on one for its menu; "Arrange favorites" is a mode: OK picks up, arrows carry, OK puts down |
 | Continue watching | what apps report as begun, without what is watched to the end, at most two per app. Hold OK on an entry to hide it, or everything from its app |
 | Rows from your apps | what each app offers for a home screen, in the order of the favorites, each ending in a tile that opens the app. Hold OK on an entry to hide its row. Settings decide which rows of which app show |
+| Now playing | what plays, from any app with a media session, in a piece of glass right of the bar: cover, title, artist, app and how far the piece has come. With the focus in it, Previous, Play or Pause and Next come out; OK opens the app. Not there when nothing plays. Needs notification access once |
 | All apps | every app with a TV start, favorites marked with a star |
 | Inputs | HDMI and the other inputs of the TV, as a menu |
 | Clock | time and date in one of fourteen forms: stacked, in a line, small in a chip of glass, and eleven drawn by hand (`Clocks.kt`), from glass figures (Lens) to an arc of the day (Sun path) |

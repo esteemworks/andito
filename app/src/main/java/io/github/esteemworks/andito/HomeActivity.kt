@@ -50,8 +50,6 @@ class HomeActivity : Activity() {
     private companion object {
         const val FAVORITES = "#favorites"
         const val CONTINUE = "#continue"
-        /** The tag of the keys laid under the Now playing chip. */
-        const val CONTROLS = "#controls"
 
         /** What a start from the workbench may carry to set, see [freshFromWorkbench]. */
         val WORKBENCH = listOf("clock", "mode", "motion", "wallpaper", "world", "sheet")
@@ -132,6 +130,7 @@ class HomeActivity : Activity() {
             // for a moment, and that is nobody leaving the shelf.
             if (now != null && raised && !refilling && ::bar.isInitialized && (now.isInside(bar) || nowChip?.let(now::isInside) == true)) setRaised(false)
             syncBar()
+            syncNowKeys()
         }
         // For looking at a clock from the workbench: am start ... --es clock stacked, wide or small
         val workbench = freshFromWorkbench()
@@ -774,7 +773,6 @@ class HomeActivity : Activity() {
         openers.clear()
         sheet = null
         appsView = null
-        playKey = null
 
         val started = SystemClock.elapsedRealtime()
         // At the full size of the screen: the picture is drawn once and then only shown, so the
@@ -1280,8 +1278,8 @@ class HomeActivity : Activity() {
         point(R.drawable.ic_input, 32, getString(R.string.bar_inputs), true) { openInputs(it) }
         point(R.drawable.ic_gear, 34, getString(R.string.settings), false) { openSettings(null, null) }
         bar.addView(line)
-        // Now playing stands left of the bar, in one row with it: when the bar's words come out, the
-        // row grows to the left and the chip moves along in the same step.
+        // Now playing stands right of the bar, in one row with it, anchored at the right edge: when
+        // its keys or the bar's words come out, the row grows to the left in the same step.
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1289,8 +1287,10 @@ class HomeActivity : Activity() {
             clipChildren = false
             clipToPadding = false
         }
-        buildNowChip(top)
         top.addView(bar, LinearLayout.LayoutParams(WRAP_CONTENT, S.px(88)))
+        // Moved along when Now playing grows, its glass shows what lies behind its new place.
+        bar.addOnLayoutChangeListener { v, l, _, _, _, oldL, _, _, _ -> if (l != oldL) v.invalidate() }
+        buildNowChip(top)
         home.addView(top, FrameLayout.LayoutParams(WRAP_CONTENT, S.px(88), Gravity.TOP or Gravity.END).apply {
             rightMargin = S.px(40)
             topMargin = S.px(40)
@@ -1389,98 +1389,164 @@ class HomeActivity : Activity() {
     private var nowLine: View? = null
     private var playKey: ImageView? = null
 
+    private var nowInfo: View? = null
+    private var nowCover: ImageView? = null
+    private var nowTitle: TextView? = null
+    private var nowSecond: TextView? = null
+    private var nowKeys: LinearLayout? = null
+    private var nowKeysFull = 0
+    private var nowKeysOut = false
+    private var nowKeysSlide: android.animation.ValueAnimator? = null
+
     /**
-     * What plays, in a piece of glass left of the bar, as high as it (canvas TV Home Backgrounds,
-     * NowPlaying, 06.12.2026): cover, title, artist and app, and a thin line for how far the piece
-     * has come. It first stood under the clock; Leon wanted it up beside the bar: "für mich passt er
-     * eher da oben hin". It lies in one row with the bar (see buildBar) and moves with it when the
-     * bar's words come out.
+     * What plays, in a piece of glass at the right end of the top row, beside the bar, as high as
+     * it (canvas TV Home Backgrounds, NowPlaying, 06.12.2026): cover, title, artist and app, and a
+     * thin line for how far the piece has come. Leon placed it: first under the clock, then left of
+     * the bar, then "rechts neben die bisherige". With the focus in it, Previous, Play or Pause and
+     * Next come out inside the glass, the way the bar's words do ([syncNowKeys]); OK on the piece
+     * itself opens the app.
      */
     private fun buildNowChip(row: LinearLayout) {
         // Like the bar: it draws its glass and its shadow itself once the screen is baked, so nothing
         // clips it to its own outline and the shadow falls on the picture.
         val chip = GlassPanel(this, blurred, S.f(28f), baked = true)
-        chip.foreground = FocusPlate(S.f(28f)).apply { alpha = 0 }
-        chip.isFocusable = true
-        chip.isClickable = true
-        var fade: android.animation.ObjectAnimator? = null
-        chip.setOnFocusChangeListener { _, has -> fade = fadeRing(chip.foreground, has, fade) }
-        chip.setOnClickListener { playing?.let(::openPlaying) }
-        chip.setOnLongClickListener {
-            if (playing != null) openControls(chip)
-            true
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(S.px(8), S.px(8), S.px(8), S.px(8))
         }
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(S.px(8), 0, S.px(16), 0)
+            // The glass is the frame; inside it the focus is the family's plate, as on the bar's points.
+            focusLook(Color.TRANSPARENT, S.f(20f), Color.TRANSPARENT)
+            setOnClickListener { playing?.let(::openPlaying) }
+        }
+        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        info.addView(cover, LinearLayout.LayoutParams(S.px(NowPlaying.COVER), S.px(NowPlaying.COVER)))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun one(size: Int, color: Int, bold: Boolean, top: Int) = label(this, "", size, color, bold).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            words.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = S.px(top) })
+        }
+        val title = one(24, Look.TEXT, true, 0)
+        val second = one(20, Look.TEXT_SOFT, false, 1)
+        val progress = object : View(this) {
+            private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(Look.TEXT, 0.18f) }
+            private val done = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.TEXT }
+            override fun onDraw(canvas: Canvas) {
+                val r = height / 2f
+                canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, track)
+                val share = playing?.progress() ?: return
+                if (share > 0) canvas.drawRoundRect(0f, 0f, width * share, height.toFloat(), r, r, done)
+            }
+        }
+        words.addView(progress, LinearLayout.LayoutParams(MATCH_PARENT, S.px(3)).apply { topMargin = S.px(7) })
+        info.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = S.px(14) })
+        line.addView(info, LinearLayout.LayoutParams(S.px(408), S.px(72)))
+        // The keys, in at rest: no room, no focus.
+        val keys = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            alpha = 0f
+        }
+        fun key(symbol: Int, name: Int, act: (MediaController.TransportControls) -> Unit): ImageView {
+            val glyph = icon(this, symbol, 30, Look.TEXT)
+            keys.addView(FrameLayout(this).apply {
+                focusLook(Color.TRANSPARENT, S.f(20f), Color.TRANSPARENT)
+                isFocusable = false
+                contentDescription = getString(name)
+                addView(glyph, FrameLayout.LayoutParams(S.px(30), S.px(30), Gravity.CENTER))
+                setOnClickListener { playing?.controller?.transportControls?.let(act) }
+            }, LinearLayout.LayoutParams(S.px(72), S.px(72)).apply { leftMargin = S.px(4) })
+            return glyph
+        }
+        key(R.drawable.ic_previous, R.string.np_previous) { it.skipToPrevious() }
+        playKey = key(R.drawable.ic_play_solid, R.string.np_play) { if (playing?.playing == true) it.pause() else it.play() }
+        key(R.drawable.ic_next, R.string.np_next) { it.skipToNext() }
+        keys.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        nowKeysFull = keys.measuredWidth
+        nowKeysOut = false
+        line.addView(keys, LinearLayout.LayoutParams(0, S.px(72)))
+        chip.addView(line, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
         chip.visibility = View.GONE
-        // Moved along with the bar, its glass shows what lies behind its new place.
-        chip.addOnLayoutChangeListener { v, l, _, _, _, oldL, _, _, _ -> if (l != oldL) v.invalidate() }
-        row.addView(chip, LinearLayout.LayoutParams(S.px(520), S.px(88)).apply { rightMargin = S.px(16) })
+        row.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, S.px(88)).apply { leftMargin = S.px(16) })
         nowChip = chip
-        root.sidewaysFree = chip
+        nowInfo = info
+        nowCover = cover
+        nowTitle = title
+        nowSecond = second
+        nowLine = progress
+        nowKeys = keys
+        root.sidewaysRow = row
         fillNowChip()
     }
 
     private fun fillNowChip() {
         val chip = nowChip ?: return
         val now = playing
-        chip.removeAllViews()
-        nowLine = null
         if (now == null) {
             if (chip.hasFocus()) focusHome()
             chip.visibility = View.GONE
             return
         }
         val app = labels[now.pkg] ?: apps.firstOrNull { it.pkg == now.pkg }?.label ?: now.pkg
-        chip.contentDescription = getString(R.string.np_chip, now.title)
-        val line = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(S.px(12), 0, S.px(24), 0)
-        }
-        val side = S.px(NowPlaying.COVER)
-        line.addView(ImageView(this).apply {
-            if (now.cover != null) setImageBitmap(now.cover) else {
+        nowInfo?.contentDescription = getString(R.string.np_chip, now.title)
+        nowCover?.apply {
+            if (now.cover != null) {
+                background = null
+                setPadding(0, 0, 0, 0)
+                setImageBitmap(now.cover)
+            } else {
                 // No cover: the app's own icon on a quiet plate.
                 background = plate(alpha(Look.TEXT, 0.12f), S.f(14f))
-                appIcon(now.pkg)?.let { setImageDrawable(it) }
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(S.px(10), S.px(10), S.px(10), S.px(10))
+                setPadding(S.px(8), S.px(8), S.px(8), S.px(8))
+                setImageDrawable(appIcon(now.pkg))
             }
-        }, LinearLayout.LayoutParams(side, side))
-        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun one(text: String, size: Int, color: Int, bold: Boolean, top: Int) = words.addView(label(this, text, size, color, bold).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = S.px(top) })
-        one(now.title, 26, Look.TEXT, true, 0)
-        // The artist and the app in one line; paused, the app gives way to the word for it.
-        val second = if (now.playing) listOfNotNull(now.artist, app).joinToString(", ") else getString(R.string.now_playing_paused, now.artist ?: app)
-        one(second, 21, Look.TEXT_SOFT, false, 2)
-        line.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-            leftMargin = S.px(16)
-            // Clear of the line below the words.
-            bottomMargin = S.px(4)
-        })
-        chip.addView(line, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        if (now.progress() >= 0) {
-            val progress = object : View(this) {
-                private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(Look.TEXT, 0.18f) }
-                private val done = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.TEXT }
-                override fun onDraw(canvas: Canvas) {
-                    val r = height / 2f
-                    canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, track)
-                    val share = playing?.progress() ?: return
-                    if (share > 0) canvas.drawRoundRect(0f, 0f, width * share, height.toFloat(), r, r, done)
-                }
-            }
-            // Under the words, from where they begin: the cover keeps its whole height.
-            chip.addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, S.px(3), Gravity.BOTTOM).apply {
-                leftMargin = S.px(12 + NowPlaying.COVER + 16)
-                rightMargin = S.px(24)
-                bottomMargin = S.px(10)
-            })
-            nowLine = progress
         }
+        nowTitle?.text = now.title
+        // The artist and the app in one line; paused, the app gives way to the word for it.
+        nowSecond?.text = if (now.playing) listOfNotNull(now.artist, app).joinToString(", ") else getString(R.string.now_playing_paused, now.artist ?: app)
+        nowLine?.visibility = if (now.progress() >= 0) View.VISIBLE else View.GONE
+        playKey?.let(::setPlayKey)
         chip.visibility = View.VISIBLE
+    }
+
+    /**
+     * The keys come out while the focus is in the piece and go in when it leaves, as one movement,
+     * on the bar's curve and time ([syncBar]). Only while they are out can the remote reach them.
+     */
+    private fun syncNowKeys() {
+        val chip = nowChip ?: return
+        val keys = nowKeys ?: return
+        val out = chip.hasFocus() && playing != null
+        if (out == nowKeysOut) return
+        nowKeysOut = out
+        for (i in 0 until keys.childCount) keys.getChildAt(i).isFocusable = out
+        nowKeysSlide?.cancel()
+        val params = keys.layoutParams
+        val to = if (out) nowKeysFull else 0
+        if (!Motion.allowed || !chip.isLaidOut) {
+            params.width = to
+            keys.layoutParams = params
+            keys.alpha = if (out) 1f else 0f
+            return
+        }
+        val from = params.width
+        val fromAlpha = keys.alpha
+        nowKeysSlide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = Motion.ms(280)
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                params.width = (from + (to - from) * barCurve.getInterpolation(t)).toInt()
+                keys.layoutParams = params
+                keys.alpha = if (out) ((t - 0.6f) / 0.4f).coerceIn(0f, 1f) else fromAlpha * (1f - t / 0.2f).coerceIn(0f, 1f)
+            }
+            start()
+        }
     }
 
     /** The line moves on once a second while the music plays and the screen shows. */
@@ -1498,7 +1564,6 @@ class HomeActivity : Activity() {
             fillNowChip()
             syncMarks()
             playKey?.let { setPlayKey(it) }
-            if (now == null && overlays.lastOrNull()?.tag == CONTROLS) closeTop()
         }
         ui.removeCallbacks(nowTick)
         nowTick.run()
@@ -1543,67 +1608,6 @@ class HomeActivity : Activity() {
         val on = playing?.playing == true
         view.setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play_solid)
         (view.parent as? View)?.contentDescription = getString(if (on) R.string.np_pause else R.string.np_play)
-    }
-
-    /**
-     * Holding OK on the chip lays Previous, Play or Pause and Next under it. Left and right choose,
-     * Back closes. It stays open while the keys are used, so a piece can be skipped twice.
-     */
-    private fun openControls(anchor: View) {
-        val catcher = Backing(this).apply { isClickable = true }
-        catcher.tag = CONTROLS
-        catcher.setOnClickListener { closeTop() }
-        val panel = GlassPanel(this, blurred, S.f(28f), tint = Look.GLASS_MENU, sheen = true)
-        val line = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(S.px(14), 0, S.px(14), 0)
-        }
-        fun key(symbol: Int, name: Int, act: (MediaController.TransportControls) -> Unit): ImageView {
-            val glyph = icon(this, symbol, 30, Look.TEXT)
-            val button = FrameLayout(this).apply {
-                focusLook(Color.TRANSPARENT, S.f(20f), Color.TRANSPARENT)
-                contentDescription = getString(name)
-                addView(glyph, FrameLayout.LayoutParams(S.px(30), S.px(30), Gravity.CENTER))
-                setOnClickListener { playing?.controller?.transportControls?.let(act) }
-            }
-            line.addView(button, LinearLayout.LayoutParams(S.px(68), S.px(68)).apply { if (line.childCount > 0) leftMargin = S.px(14) })
-            return glyph
-        }
-        key(R.drawable.ic_previous, R.string.np_previous) { it.skipToPrevious() }
-        val play = key(R.drawable.ic_play_solid, R.string.np_play) { if (playing?.playing == true) it.pause() else it.play() }
-        key(R.drawable.ic_next, R.string.np_next) { it.skipToNext() }
-        setPlayKey(play)
-        playKey = play
-        panel.addView(line, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        val place = IntArray(2)
-        anchor.getLocationInWindow(place)
-        val w = S.px(14 + 68 * 3 + 14 * 2 + 14)
-        val h = S.px(96)
-        val left = place[0]
-        val top = place[1] + anchor.height + S.px(20)
-        catcher.addView(panel, FrameLayout.LayoutParams(w, h).apply {
-            leftMargin = left
-            topMargin = top
-        })
-        catcher.around(SoftShadow.floating(S.f(28f)), left, top, left + w, top + h)
-        catcher.depth = 1f
-        show(catcher, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT), play.parent as View)
-        catcher.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
-            override fun onViewDetachedFromWindow(v: View) {
-                if (playKey === play) playKey = null
-            }
-        })
-        if (Motion.allowed) {
-            panel.pivotX = 0f
-            panel.pivotY = 0f
-            panel.scaleX = 0.95f
-            panel.scaleY = 0.95f
-            panel.alpha = 0f
-            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.ms(Motion.MENU)).setInterpolator(Motion.easeOut).withLayer().start()
-            android.animation.ObjectAnimator.ofFloat(catcher, "depth", 0f, 1f).setDuration(Motion.ms(Motion.MENU)).start()
-        }
     }
 
     /** Listens to what plays while the screen shows, if switched on and allowed. */

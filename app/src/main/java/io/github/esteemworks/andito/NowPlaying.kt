@@ -194,7 +194,7 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
     companion object {
         private const val TAG = "AnditoNowPlaying"
         const val PAUSED_FOR = 10 * 60_000L
-        const val COVER = 64
+        const val COVER = 56
     }
 }
 
