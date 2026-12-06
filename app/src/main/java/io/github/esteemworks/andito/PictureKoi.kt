@@ -66,6 +66,22 @@ object Koi : Picture("koi", "Koi") {
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
+    /**
+     * What [draw] paints, soft at its outline: drawn sharp on a layer of its own, then cut by
+     * [mask], the outline filled [softness] soft. Far planes of the artboard are soft as a whole;
+     * a blur of whole planes in pixels took the TV seconds, so here the outline alone is soft, which
+     * is what the eye reads, and the platform does it at once.
+     */
+    private fun softEdged(canvas: Canvas, bounds: RectF, softness: Float, mask: (Canvas, Paint) -> Unit, draw: () -> Unit) {
+        if (softness <= 0f) return draw()
+        canvas.saveLayer(bounds, null)
+        draw()
+        canvas.saveLayer(bounds, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask(canvas, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }, softness))
+        canvas.restore()
+        canvas.restore()
+    }
+
     /** How strongly the light of the hour is mirrored on the surface. */
     private val glare
         get() = when (Look.phase) {
@@ -342,7 +358,15 @@ object Koi : Picture("koi", "Koi") {
         for (part in SIDE_FINS + BODY) shade.op(part, Path.Op.UNION)
         shade.transform(pose)
         Wallpaper.shadow(canvas, shade, fish.shadowX, fish.shadowY, if (fish.z < 0.3f) 5f else 10f, Look.wallShadow * (1.45f - 0.5f * fish.z))
+        val bounds = RectF()
+        shade.computeBounds(bounds, true)
+        bounds.inset(-4f, -4f)
+        val outline = Path()
+        for (part in SIDE_FINS + BACK_FINS + BODY) outline.addPath(part, pose)
+        softEdged(canvas, bounds, fish.soft, { c, p -> c.drawPath(outline, p) }) { fishItself(canvas, fish, pose, head, end, patch, paper, fin) }
+    }
 
+    private fun fishItself(canvas: Canvas, fish: Fish, pose: Matrix, head: Int, end: Int, patch: Int, paper: Int, fin: Int) {
         canvas.save()
         canvas.concat(pose)
         val p = paint()
@@ -368,13 +392,20 @@ object Koi : Picture("koi", "Koi") {
     private fun fishTail(canvas: Canvas, i: Int) {
         val fish = fishes[i]
         val (_, end, _) = palette(fish)
-        canvas.save()
-        canvas.concat(fish.pose())
-        val p = paint()
-        p.color = alpha(mix(end, veil(fish, paper), 0.6f), 0.88f)
-        canvas.drawPath(TAIL, p)
-        canvas.drawPath(RAYS, stroke(1.6f, alpha(end, 0.45f)))
-        canvas.restore()
+        val pose = fish.pose()
+        val outline = Path(TAIL).apply { transform(pose) }
+        val bounds = RectF()
+        outline.computeBounds(bounds, true)
+        bounds.inset(-4f, -4f)
+        softEdged(canvas, bounds, fish.soft, { c, p -> c.drawPath(outline, p) }) {
+            canvas.save()
+            canvas.concat(pose)
+            val p = paint()
+            p.color = alpha(mix(end, veil(fish, paper), 0.6f), 0.88f)
+            canvas.drawPath(TAIL, p)
+            canvas.drawPath(RAYS, stroke(1.6f, alpha(end, 0.45f)))
+            canvas.restore()
+        }
     }
 
     /** The place a part of the fish covers at rest, from a box in the fish's own measure, with its shadow and room for the blur. */
@@ -498,12 +529,12 @@ object Koi : Picture("koi", "Koi") {
         for (i in fishes.indices.sortedBy { fishes[it].z }) {
             val fish = fishes[i]
             // The body with its shadow first, then the tail over that shadow, as the design has them.
-            out.add(Sheet(place(fish, RectF(-152f, -78f, 150f, 78f), true), move = { t, m -> m.setRotate(fish.turned(t), fish.cx, fish.cy) }, soft = fish.soft) { fishBody(it, i) })
+            out.add(Sheet(place(fish, RectF(-152f, -78f, 150f, 78f), true), move = { t, m -> m.setRotate(fish.turned(t), fish.cx, fish.cy) }) { fishBody(it, i) })
             out.add(
                 Sheet(place(fish, RectF(-152f, -46f, -66f, 46f), false), move = { t, m ->
                     m.setRotate(Scene.swing(t, fish.beat, 12f), fish.tailX, fish.tailY)
                     m.postRotate(fish.turned(t), fish.cx, fish.cy)
-                }, soft = fish.soft) { fishTail(it, i) },
+                }) { fishTail(it, i) },
             )
         }
         // The first ring starts where it has grown to its drawn size, so the still picture shows it as the design does.

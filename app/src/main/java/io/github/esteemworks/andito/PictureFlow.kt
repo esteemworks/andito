@@ -28,8 +28,8 @@ import kotlin.math.sin
  * plainer it is. The ribbons lie farther apart towards the eye, so the shadow each throws on the
  * one behind grows from ribbon to ribbon, longer and wider. The discs shrink with distance: small
  * between the far ribbons, with short soft shadows, the largest before the nearest ribbon, high
- * above it. Blur only adds a breath: 2 on the farthest ribbon, 1.1 on the other far one, 0.5 on
- * the first wide one and 0.8 on the small discs; the two nearest ribbons are sharp. A light glows
+ * above it. Blur only adds a breath: 2 at the outline of the farthest ribbon, 1.1 at that of the
+ * other far one, 0.8 on the small discs; the wide ribbons are sharp. A light glows
  * high in the middle, bands of the air of the hour lie at the foot of the far ribbons, and towards
  * the shelf the picture calms down.
  *
@@ -62,6 +62,22 @@ object Flow : Picture("flow", "Flow") {
     )
 
     private fun curve(vararg points: Float) = points
+    /**
+     * What [draw] paints, soft at its outline: drawn sharp on a layer of its own, then cut by
+     * [mask], the outline filled [softness] soft. Far planes of the artboard are soft as a whole;
+     * a blur of whole planes in pixels took the TV seconds, so here the outline alone is soft, which
+     * is what the eye reads, and the platform does it at once.
+     */
+    private fun softEdged(canvas: Canvas, bounds: RectF, softness: Float, mask: (Canvas, Paint) -> Unit, draw: () -> Unit) {
+        if (softness <= 0f) return draw()
+        canvas.saveLayer(bounds, null)
+        draw()
+        canvas.saveLayer(bounds, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask(canvas, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }, softness))
+        canvas.restore()
+        canvas.restore()
+    }
+
 
     private fun ribbons(): List<Ribbon> {
         // The far ones keep less than half of their own tones; the rest is the ground.
@@ -85,7 +101,7 @@ object Flow : Picture("flow", "Flow") {
                 listOf(curve(-100f, 600f, 500f, 380f, 900f, 760f, 1350f, 400f), curve(1350f, 400f, 1800f, 40f, 1900f, 60f, 2100f, 120f)),
                 listOf(curve(-100f, 860f, 300f, 720f, 500f, 900f, 1000f, 800f), curve(1000f, 800f, 1500f, 700f, 1800f, 280f, 2100f, 330f)),
                 intArrayOf(Look.wall3, Look.wall2, Look.wall1, Look.wall4), floatArrayOf(0f, 0.4f, 0.75f, 1f),
-                0.34f, floatArrayOf(0.52f, 0.66f, 0.8f), false, 24f, -10f, 70f, 0.5f, 460f, 0.16f,
+                0.34f, floatArrayOf(0.52f, 0.66f, 0.8f), false, 24f, -10f, 70f, 0f, 460f, 0.16f,
             ),
             Ribbon(
                 listOf(curve(-100f, 780f, 400f, 540f, 900f, 920f, 1400f, 540f), curve(1400f, 540f, 1900f, 160f, 2000f, 200f, 2100f, 260f)),
@@ -163,10 +179,10 @@ object Flow : Picture("flow", "Flow") {
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         // The two far ribbons. In the design they drift by a few pixels as well. Here they stand
         // still: they are pale and far, and the TV has sheets of that size only for what is near.
-        // Each is soft as a whole, with its shadows, as the artboard's group.
+        // Each is soft at its outline, the farthest the softest.
         for (it in ribbons()) {
             band(canvas, it)
-            if (it.far) Depth.softly(canvas, room(it, 20f, 20f), it.soft) { c -> ribbon(c, it) }
+            if (it.far) ribbon(canvas, it)
         }
         // The calm towards the shelf on the ground; each wide ribbon carries its own share.
         calm(canvas)
@@ -205,7 +221,6 @@ object Flow : Picture("flow", "Flow") {
                 Sheet(
                     at,
                     move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reachX), Scene.swing(t, seconds * 1.37f, reachY)) },
-                    soft = wide.soft,
                 ) {
                     // The ribbon and its shadows on a layer of their own, so the calm towards the
                     // shelf lies only on what the ribbon holds, as much as it holds there.
@@ -297,6 +312,13 @@ object Flow : Picture("flow", "Flow") {
         // Both grow from the farthest ribbon to the nearest, which stands highest over what lies behind.
         Wallpaper.shadow(canvas, shape, 0f, it.down, it.blur, Look.wallShadow * (if (it.far) 0.6f else 1.05f))
         Wallpaper.shadow(canvas, shape, 0f, it.upward, CLOSE_BLUR, Look.wallShadow * (if (it.far) 0.5f else 0.8f))
+        val bounds = RectF()
+        shape.computeBounds(bounds, true)
+        bounds.inset(-4f, -4f)
+        softEdged(canvas, bounds, it.soft, { c, p -> c.drawPath(shape, p) }) { ribbonBody(canvas, it, shape, crease, strip, lines, light, dark) }
+    }
+
+    private fun ribbonBody(canvas: Canvas, it: Ribbon, shape: Path, crease: Path, strip: Path, lines: Path, light: Int, dark: Int) {
         val paint = Wallpaper.fill()
         paint.shader = LinearGradient(0f, 0f, 1920f, 340f, it.colors, it.stops, Shader.TileMode.CLAMP)
         canvas.drawPath(shape, paint)

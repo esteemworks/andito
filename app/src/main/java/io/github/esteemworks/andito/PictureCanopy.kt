@@ -82,6 +82,22 @@ object Canopy : Picture("canopy", "Canopy") {
     private val ink get() = mix(mix(Look.wall3, Color.BLACK, if (Look.light) 0.42f else 0.30f), air, 0.68f)
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    /**
+     * What [draw] paints, soft at its outline: drawn sharp on a layer of its own, then cut by
+     * [mask], the outline filled [softness] soft. Far planes of the artboard are soft as a whole;
+     * a blur of whole planes in pixels took the TV seconds, so here the outline alone is soft, which
+     * is what the eye reads, and the platform does it at once.
+     */
+    private fun softEdged(canvas: Canvas, bounds: RectF, softness: Float, mask: (Canvas, Paint) -> Unit, draw: () -> Unit) {
+        if (softness <= 0f) return draw()
+        canvas.saveLayer(bounds, null)
+        draw()
+        canvas.saveLayer(bounds, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask(canvas, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }, softness))
+        canvas.restore()
+        canvas.restore()
+    }
+
 
     private fun stroke(width: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -443,11 +459,18 @@ object Canopy : Picture("canopy", "Canopy") {
     private fun drawLeaf(canvas: Canvas, leaf: Leaf) {
         Wallpaper.shadow(canvas, leaf.shadow, leaf.offset.first, leaf.offset.second, leaf.blur, Look.wallShadow * 1.3f * leaf.shade)
         if (leaf.soft <= 0f) return leafItself(canvas, leaf)
-        // Soft as a whole, as the artboard's group: around the sheet, with room for the stem.
+        // Soft at its outline: around the sheet, with room for the stem.
         val area = RectF()
         leaf.shadow.computeBounds(area, true)
         area.set(max(area.left - 100f, -60f), max(area.top - 100f, -60f), min(area.right + 100f, 1980f), min(area.bottom + 100f, 1140f))
-        Depth.softly(canvas, area, leaf.soft) { leafItself(it, leaf) }
+        softEdged(canvas, area, leaf.soft, { c, p ->
+            c.save()
+            c.concat(leaf.pose)
+            c.drawPath(leaf.shape.sheet, p)
+            leaf.shape.more?.let { c.drawPath(it, p) }
+            c.drawPath(leaf.shape.rib, p)
+            c.restore()
+        }) { leafItself(canvas, leaf) }
     }
 
     private fun leafItself(canvas: Canvas, leaf: Leaf) {
@@ -653,8 +676,9 @@ object Canopy : Picture("canopy", "Canopy") {
             val at = place(leaf)
             val sheet = Sheet(at, move = { t, m -> m.setRotate(Scene.swing(t, seconds, reach), leaf.def.x, leaf.def.y) }) { c -> calmed(c, at) { drawLeaf(it, leaf) } }
             out.add(sheet)
-            // The branch lies in the middle distance: behind the near leaves, in front of the farther ones, a breath soft.
-            if (i == FIRST_MOVING) out.add(Sheet(branchPlace(), move = { t, m -> m.setRotate(Scene.swing(t, 17f, 0.5f), 1975f, 420f) }, soft = 0.4f) { branch(it) })
+            // The branch lies in the middle distance: behind the near leaves, in front of the farther ones.
+            // The artboard makes it 0.4 soft, less than the TV's blur does at this size, so it stays as it is.
+            if (i == FIRST_MOVING) out.add(Sheet(branchPlace(), move = { t, m -> m.setRotate(Scene.swing(t, 17f, 0.5f), 1975f, 420f) }) { branch(it) })
         }
         out.add(motes())
         return out

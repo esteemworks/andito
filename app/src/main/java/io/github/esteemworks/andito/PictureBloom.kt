@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlin.math.hypot
@@ -180,20 +182,32 @@ object Bloom : Picture("bloom", "Bloom") {
 
         // The two planes behind. In the design each sways by less than a degree as one sheet.
         // Here they stand still: they are far and pale, and the TV has sheets of that size only
-        // for what is near. Each is soft as a whole, as the artboard's group.
+        // for what is near. Each leaf is soft at its outline, the farthest the softest.
         val shape = leafShape()
-        Depth.softly(canvas, RectF(700f, -20f, 1940f, 1100f), Depth.FAR) {
-            fan(it, shape, farthestLeaves(), FAR_X, FAR_Y, FAR_SIZE, Depthness.FARTHEST)
-        }
+        fan(canvas, shape, farthestLeaves(), FAR_X, FAR_Y, FAR_SIZE, Depthness.FARTHEST)
         band(canvas, 380f, 0.2f)
-        Depth.softly(canvas, RectF(-60f, -20f, 1940f, 1100f), 1f) {
-            fan(it, shape, backLeaves(), BACK_X, BACK_Y, BACK_SIZE, Depthness.BACK)
-        }
+        fan(canvas, shape, backLeaves(), BACK_X, BACK_Y, BACK_SIZE, Depthness.BACK)
         band(canvas, 560f, 0.18f)
         calm(canvas)
     }
 
     /** A fan of leaves that stands still, its root at ([x], [y]). */
+    /**
+     * What [draw] paints, soft at its outline: drawn sharp on a layer of its own, then cut by
+     * [mask], the outline filled [softness] soft. Far planes of the artboard are soft as a whole;
+     * a blur of whole planes in pixels took the TV seconds, so here the outline alone is soft, which
+     * is what the eye reads, and the platform does it at once.
+     */
+    private fun softEdged(canvas: Canvas, bounds: RectF, softness: Float, mask: (Canvas, Paint) -> Unit, draw: () -> Unit) {
+        if (softness <= 0f) return draw()
+        canvas.saveLayer(bounds, null)
+        draw()
+        canvas.saveLayer(bounds, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask(canvas, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }, softness))
+        canvas.restore()
+        canvas.restore()
+    }
+
     private fun fan(canvas: Canvas, shape: Path, leaves: List<Leaf>, x: Float, y: Float, size: Float, depth: Depthness) {
         canvas.save()
         canvas.translate(x - FAN_X * size, y - FAN_Y * size)
@@ -287,7 +301,6 @@ object Bloom : Picture("bloom", "Bloom") {
         val faint = if (front) 1f else 0.6f
         val light = (if (Look.light) 0.30f else 0.14f) * faint
         val dark = (if (Look.light) 0.07f else 0.20f) * faint
-        val paint = Wallpaper.fill()
         // The shadows fall to the left, onto the leaf before this one: a wide one that says how
         // far the leaf stands off, and a close one that draws its edge.
         when (depth) {
@@ -301,6 +314,19 @@ object Bloom : Picture("bloom", "Bloom") {
             }
             Depthness.FARTHEST -> Wallpaper.shadow(canvas, shape, -30f, 14f, WIDE_BLUR, Look.wallShadow * 0.55f)
         }
+        val softness = when (depth) {
+            Depthness.FRONT -> 0f
+            Depthness.BACK -> 1f
+            Depthness.FARTHEST -> Depth.FAR
+        }
+        softEdged(canvas, RectF(LEAF_LEFT - 2f, LEAF_TOP - 2f, LEAF_RIGHT + 2f, 1302f), softness, { c, p -> c.drawPath(shape, p) }) {
+            leafBody(canvas, shape, it, depth, veins, light, dark)
+        }
+    }
+
+    private fun leafBody(canvas: Canvas, shape: Path, it: Leaf, depth: Depthness, veins: Path?, light: Float, dark: Float) {
+        val front = depth == Depthness.FRONT
+        val paint = Wallpaper.fill()
         paint.shader = LinearGradient(0f, LEAF_TOP, 0f, LEAF_FOOT, it.colors, it.stops, Shader.TileMode.CLAMP)
         canvas.drawPath(shape, paint)
 
