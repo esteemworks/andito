@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0e2c"/>
+      <stop offset="0.6" stop-color="#151c52"/>
+      <stop offset="1" stop-color="#26307c"/>
+    </linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8f5e"/>
+      <stop offset="0.5" stop-color="#ffbd85"/>
+      <stop offset="1" stop-color="#ffe4bd"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffa060" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="#ff8a50" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff8a50" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff4dc" stop-opacity="0.9"/>
+      <stop offset="0.35" stop-color="#ffe0b0" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffd09a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb677" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb677" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="endLight" cx="0.5" cy="0.62" r="0.62">
+      <stop offset="0" stop-color="#fff6e2"/>
+      <stop offset="0.38" stop-color="#ffc98f"/>
+      <stop offset="0.75" stop-color="#ff9a5f"/>
+      <stop offset="1" stop-color="#e8714a"/>
+    </radialGradient>
+    <linearGradient id="glassFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="tileWarm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc48a"/>
+      <stop offset="1" stop-color="#e8653a"/>
+    </linearGradient>
+    <linearGradient id="tileBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fa4ff"/>
+      <stop offset="1" stop-color="#3f53c9"/>
+    </linearGradient>
+    <linearGradient id="tileTeal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fe3ee"/>
+      <stop offset="1" stop-color="#178ca0"/>
+    </linearGradient>
+    <linearGradient id="nightHill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c63d9"/>
+      <stop offset="1" stop-color="#2c3a9c"/>
+    </linearGradient>
+    <filter id="paper" x="-10%" y="-20%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="-6" stdDeviation="9" flood-color="#000010" flood-opacity="0.45"/>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000010" flood-opacity="0.5"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+    </filter>
+    
+  </defs>
+  <g>
+    <rect width="1024" height="1024" fill="url(#sky)"/>
+    <circle cx="465" cy="194" r="3.3" fill="#dfe4ff" opacity="0.53"/>
+    <circle cx="520" cy="202" r="1.9" fill="#dfe4ff" opacity="0.56"/>
+    <circle cx="640" cy="266" r="1.8" fill="#dfe4ff" opacity="0.45"/>
+    <circle cx="109" cy="271" r="2.8" fill="#dfe4ff" opacity="0.32"/>
+    <circle cx="986" cy="319" r="2.8" fill="#dfe4ff" opacity="0.61"/>
+    <circle cx="175" cy="25" r="2.6" fill="#dfe4ff" opacity="0.33"/>
+    <circle cx="207" cy="95" r="1.7" fill="#dfe4ff" opacity="0.53"/>
+    <circle cx="453" cy="281" r="2.5" fill="#dfe4ff" opacity="0.62"/>
+    <circle cx="512" cy="225" r="2.4" fill="#dfe4ff" opacity="0.44"/>
+    <ellipse cx="512" cy="512" rx="457" ry="408" fill="url(#glow)"/>
+    <path d="M274.0 775.8 V476.6 A238.0 238.0 0 0 1 750.0 476.6 V775.8 Z" fill="#141b52"/>
+    <path d="M274.0 775.8 V476.6 A238.0 238.0 0 0 1 750.0 476.6 V775.8 Z" fill="none" stroke="#ffc690" stroke-opacity="0.14" stroke-width="3"/>
+    <path d="M335.9 775.8 V490.0 A176.1 176.1 0 0 1 688.1 490.0 V775.8 Z" fill="#212c78" filter="url(#lift)"/>
+    <path d="M335.9 775.8 V490.0 A176.1 176.1 0 0 1 688.1 490.0 V775.8 Z" fill="none" stroke="#ffc690" stroke-opacity="0.24" stroke-width="3"/>
+    <path d="M381.7 775.8 V508.9 A130.3 130.3 0 0 1 642.3 508.9 V775.8 Z" fill="#3243a6" filter="url(#lift)"/>
+    <path d="M381.7 775.8 V508.9 A130.3 130.3 0 0 1 642.3 508.9 V775.8 Z" fill="none" stroke="#ffc690" stroke-opacity="0.34" stroke-width="3"/>
+    <clipPath id="end512775"><path d="M415.6 775.8 V530.6 A96.4 96.4 0 0 1 608.4 530.6 V775.8 Z"/></clipPath>
+    <g clip-path="url(#end512775)" filter="url(#lift)">
+      <rect x="319.113376" y="434.15071680000005" width="385.773248" height="341.6892832" fill="url(#dusk)"/>
+      <circle cx="512" cy="645.2170144" r="135.0206368" fill="url(#sunGlow)"/>
+      <circle cx="512" cy="645.2170144" r="42.43505728" fill="#fff3dc"/>
+      <path d="M319.113376 683.2170144 C415.556688 633.2170144 492.7113376 663.2170144 550.5773248 648.2170144 S666.3092991999999 678.2170144 704.886624 653.2170144 V775.84 H319.113376 Z" fill="#f2946a"/>
+      <path d="M319.113376 723.2170144 C396.2680256 693.2170144 473.4226752 733.2170144 531.2886624 708.2170144 S647.0206368 703.2170144 704.886624 728.2170144 V775.84 H319.113376 Z" fill="#dc6c45" filter="url(#paper)"/>
+      <path d="M319.113376 783.2170144 C434.8453504 753.2170144 512 793.2170144 589.1546496 763.2170144 S704.886624 773.2170144 704.886624 778.2170144 V775.84 H319.113376 Z" fill="#b24c33" filter="url(#paper)"/>
+    </g>
+    <path d="M0 750 C250 728 700 722 1024 746 V1024 H0 Z" fill="#1b2468" filter="url(#paper)"/>
+    <path d="M0 750 C250 728 700 722 1024 746" fill="none" stroke="#8c9cff" stroke-opacity="0.3" stroke-width="4"/>
+    <path d="M416.8 739.12 L607.2 739.12 L730.96 1024 L293.04 1024 Z" fill="url(#spill)"/>
+    <rect width="1024" height="1024" filter="url(#grain)"/>
+  </g>
+</svg>

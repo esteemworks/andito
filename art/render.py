@@ -5,7 +5,9 @@ Run: python render.py  (from this folder, after make-svg.py). Writes:
   andito-icon-2048.png, andito-banner-1920.png   large copies, for the README and the family's pages
   banner-320x180.png                             the banner in the family's catalog (esteemworks-app.json)
   ../app/src/main/res/mipmap-nodpi/app_banner.png  the TV's banner for the app, 640 x 360 for 320 x 180 dp
-  ../app/src/main/res/mipmap-nodpi/app_icon.png    the app's icon, 320 x 320
+  ../app/src/main/res/mipmap-nodpi/app_icon.png    the app's classic icon, 320 x 320
+  ../app/src/main/res/mipmap-nodpi/app_icon_background.png, app_icon_monochrome.png  the adaptive icon's layers
+  andito-icon-full-2048.png                      the adaptive icon's scene, large
   drafts/*.png, drafts/small.png                 the three directions, large and at their real size on a TV
 
 python render.py drafts  renders only the drafts.
@@ -76,8 +78,24 @@ def final():
     shot(page(sized(banner, 1920, 1080)), 1920, 1080, os.path.join(HERE, 'andito-banner-1920.png'))
     shot(page(sized(banner, 320, 180)), 320, 180, os.path.join(HERE, 'banner-320x180.png'))
     shot(page(sized(banner, 640, 360)), 640, 360, os.path.join(RES, 'mipmap-nodpi', 'app_banner.png'))
-    # The icon with a small margin, as Laterna's has: lists of apps put icons edge to edge.
+    # The icon with a small margin, as Laterna's has: lists of apps put icons edge to edge. Only for systems
+    # before adaptive icons and for the README; Android 8 and later take the adaptive icon below.
     shot(page(sized(mark, 320, 320, pad=6)), 320, 320, os.path.join(RES, 'mipmap-nodpi', 'app_icon.png'))
+    # The adaptive icon (mipmap-anydpi/app_icon.xml): the scene to every edge as its background, and one
+    # colour for themed icons, each 432 px for 108 dp at four times the density.
+    full = read(os.path.join(HERE, 'andito-icon-full.svg'))
+    mono = read(os.path.join(HERE, 'andito-icon-mono.svg'))
+    shot(page(sized(full, 432, 432)), 432, 432, os.path.join(RES, 'mipmap-nodpi', 'app_icon_background.png'))
+    shot(page(sized(mono, 432, 432)), 432, 432, os.path.join(RES, 'mipmap-nodpi', 'app_icon_monochrome.png'))
+    shot(page(sized(full, 2048, 2048)), 2048, 2048, os.path.join(HERE, 'andito-icon-full-2048.png'))
+    # How Google TV shows it: a white circle, the middle 66 of 108 cut out round.
+    shot(page(f'''<div style="display:flex;gap:40px;padding:40px;background:#2a2d3a">
+      <div style="width:200px;height:200px;border-radius:50%;background:#fff;overflow:hidden;position:relative">
+        <div style="position:absolute;left:-50px;top:-50px">{sized(full, 300, 300)}</div></div>
+      <div style="width:200px;height:200px;border-radius:50%;background:#fff;overflow:hidden">{sized(mark, 200, 200)}</div>
+      <div style="width:200px;height:200px;border-radius:24%;overflow:hidden;position:relative">
+        <div style="position:absolute;left:-50px;top:-50px">{sized(full, 300, 300)}</div></div></div>''', '#2a2d3a'),
+         760, 280, os.path.join(DRAFTS, 'adaptive-preview.png'))
 
 
 if __name__ == '__main__':

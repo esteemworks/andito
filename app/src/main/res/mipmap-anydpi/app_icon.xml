@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The scene runs to every edge, so no corner shows white where Google TV lays the icon on a white circle.
+     The arches stand inside the middle 66 of 108 dp, the part every mask keeps. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/app_icon_background" />
+    <foreground android:drawable="@android:color/transparent" />
+    <monochrome android:drawable="@mipmap/app_icon_monochrome" />
+</adaptive-icon>

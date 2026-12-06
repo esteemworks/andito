@@ -109,6 +109,7 @@ class HomeActivity : Activity() {
             finish()
             return
         }
+        watchPackages()
         // The backdrop covers everything, a window background below it would only cost drawing time.
         window.setBackgroundDrawable(null)
         val size = Point()
@@ -415,6 +416,7 @@ class HomeActivity : Activity() {
     private var wasAway = false
 
     override fun onDestroy() {
+        if (watchingPackages) unregisterReceiver(packages)
         dropVeil()
         stopScene()
         ui.removeCallbacksAndMessages(null)
@@ -1434,12 +1436,15 @@ class HomeActivity : Activity() {
             ui.post {
                 // A later asking has overtaken this one: its answer is the one to show.
                 if (isDestroyed || turn != loading) return@post
+                val before = apps
+                val favoritesBefore = favorites
                 apps = found
                 favorites = favs
                 offered = offer
                 offeringApps = offering
                 continuingApps = begun.map { it.pkg }.toSet()
                 fillRows(continuing, channelRows)
+                if (before.map { it.pkg + it.label } != found.map { it.pkg + it.label } || favoritesBefore != favs) refreshApps(before, favoritesBefore)
             }
         }
     }
@@ -1990,7 +1995,9 @@ class HomeActivity : Activity() {
         } else {
             root.removeView(top)
         }
-        if (opener != null && opener.isAttachedToWindow) opener.requestFocus() else if (overlays.isEmpty()) focusHome()
+        if (appsStale && overlays.lastOrNull() === appsView) {
+            refreshApps(appsBeforeStale, favoritesBeforeStale)
+        } else if (opener != null && opener.isAttachedToWindow) opener.requestFocus() else if (overlays.isEmpty()) focusHome()
         syncMotion()
         return true
     }
@@ -2160,6 +2167,83 @@ class HomeActivity : Activity() {
         (appsView as? GlassPanel)?.let { fillApps(it, pkg, inAll = true)?.requestFocus() }
         // The rows of an app follow whether it is a favorite, so they are asked for again.
         load()
+    }
+
+    /**
+     * Apps installed, removed or updated while this screen lives: the favorites and the list of all apps follow
+     * at once. Before, they kept what they were at the last return to the home screen, and an app installed or
+     * removed meanwhile was missing or still there (seen on a Grundig and the TCL, 06.12.2026). An update sends
+     * "removed" and "added" in a row, so the apps are asked again once things are quiet for a moment.
+     */
+    private val packages = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            val pkg = intent.data?.schemeSpecificPart ?: return
+            if (pkg == packageName) return
+            // An updated app may bring another banner.
+            banners.remove(pkg)
+            ui.removeCallbacks(reloadApps)
+            ui.postDelayed(reloadApps, 700)
+        }
+    }
+
+    private val reloadApps = Runnable { load() }
+
+    private var watchingPackages = false
+
+    @android.annotation.SuppressLint("InlinedApi")
+    private fun watchPackages() {
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        // Sent by the system alone; earlier versions ignore the flag.
+        registerReceiver(packages, filter, RECEIVER_NOT_EXPORTED)
+        watchingPackages = true
+    }
+
+    /** The list of all apps was due to be filled anew while something lay over it; done once it is on top again. */
+    private var appsStale = false
+    private var appsBeforeStale: List<AppEntry> = emptyList()
+    private var favoritesBeforeStale: List<String> = emptyList()
+
+    /**
+     * Fills the open list of all apps anew after the apps changed, and keeps the focus where it stood: on the
+     * same app in the same group, or, if that app went, on the one after it, else the one before.
+     */
+    private fun refreshApps(before: List<AppEntry>, favoritesBefore: List<String>) {
+        val panel = appsView as? GlassPanel ?: return
+        if (overlays.lastOrNull() !== panel) {
+            if (!appsStale) {
+                appsBeforeStale = before
+                favoritesBeforeStale = favoritesBefore
+            }
+            appsStale = true
+            return
+        }
+        appsStale = false
+        val tile = generateSequence(panel.findFocus()) { it.parent as? View }.firstOrNull { it is Tile && it.tag is String }
+        val pkg = tile?.tag as? String
+        // The same app stands in both groups when it is a favorite; the second one is in the list of all.
+        val inAll = pkg != null && (pkg !in favoritesBefore || panelTiles(panel).filter { it.tag == pkg }.indexOf(tile) == 1)
+        val order = if (inAll) before.map { it.pkg } else favoritesBefore
+        val now = if (inAll) apps.map { it.pkg }.toSet() else favorites.toSet()
+        val target = when {
+            pkg == null -> null
+            pkg in now -> pkg
+            else -> {
+                val at = order.indexOf(pkg)
+                order.drop(at + 1).firstOrNull { it in now } ?: order.take(maxOf(at, 0)).lastOrNull { it in now }
+            }
+        }
+        fillApps(panel, target, inAll = inAll || target !in favorites)?.requestFocus()
+    }
+
+    private fun panelTiles(group: android.view.ViewGroup): List<View> = (0 until group.childCount).flatMap { i ->
+        val child = group.getChildAt(i)
+        if (child is Tile) listOf(child) else if (child is android.view.ViewGroup) panelTiles(child) else emptyList()
     }
 
     /** Every app, under a thicker sheet of glass. The home screen below is not drawn meanwhile. */

@@ -271,10 +271,40 @@ def mark(kind):
     return svg(S, S, body, rounded=True)
 
 
+def mark_full():
+    """The icon without its rounded corners, for an adaptive icon: the scene runs to every edge, and the arches
+    stand in the middle 68 percent, inside the circle Google TV cuts out (66 of 108). The classic icon with
+    rounded corners left white corners on Google TV, which lays it on a white circle (06.12.2026)."""
+    S, k = 1024, 0.68
+    base = 512 + (900 - 512) * k
+    ground = base - 38 * k
+    body = f'''{stars(S, 330, 9, 11)}
+    <ellipse cx="512" cy="512" rx="{560 * k * 1.2:.0f}" ry="{500 * k * 1.2:.0f}" fill="url(#glow)"/>
+    {corridor(512, base, 700 * k, 790 * k)}
+    <path d="M0 {ground:.0f} C250 {ground - 22:.0f} 700 {ground - 28:.0f} 1024 {ground - 4:.0f} V1024 H0 Z" fill="#1b2468" filter="url(#paper)"/>
+    <path d="M0 {ground:.0f} C250 {ground - 22:.0f} 700 {ground - 28:.0f} 1024 {ground - 4:.0f}" fill="none" stroke="#8c9cff" stroke-opacity="0.3" stroke-width="4"/>
+    {spill(512, ground - 16 * k, 280 * k, S)}'''
+    return svg(S, S, body)
+
+
+def mark_mono():
+    """One colour on nothing, for the system's themed icons: the outer arch with the opening of the innermost."""
+    S, k = 1024, 0.68
+    base = 512 + (900 - 512) * k
+    w, h = 700 * k, 790 * k
+    outer = arch(512, base, w, base - h)
+    iw, ih = w * 0.74 ** 3, h * 0.86 ** 3
+    inner = arch(512, base, iw, base - ih)
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}">
+  <path d="{outer} {inner}" fill="#ffffff" fill-rule="evenodd"/>
+</svg>'''
+
+
 CHOSEN = 'corridoio'
 
 if __name__ == '__main__':
-    for name, text in (('andito-banner.svg', banner(CHOSEN)), ('andito-mark.svg', mark(CHOSEN))):
+    for name, text in (('andito-banner.svg', banner(CHOSEN)), ('andito-mark.svg', mark(CHOSEN)),
+                       ('andito-icon-full.svg', mark_full()), ('andito-icon-mono.svg', mark_mono())):
         with open(os.path.join(HERE, name), 'w', encoding='utf-8') as f:
             f.write(text)
     os.makedirs(os.path.join(HERE, 'drafts'), exist_ok=True)

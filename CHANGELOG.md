@@ -3,6 +3,11 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.20.3 (2026-12-06)
+
+- The icon fills its circle on Google TV: no white shows at its corners any more. Andito has an adaptive icon now, the paper arches in the middle and the night sky to every edge, and one in a single colour for themed icons
+- Apps installed, removed or updated while Andito is open show up at once, in the favorites and in the list of all apps. The focus stays on the app it was on, or moves to the next one if that app went
+
 ## 0.20.2 (2026-12-05)
 
 - Lisboa: the grey tomcat is a light grey again, set off from the houses behind him. In 0.20.1 he came out lilac, in the tone of the walls
