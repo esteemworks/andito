@@ -1,20 +1,27 @@
 package io.github.esteemworks.andito
 
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.PorterDuff
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.asin
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -25,9 +32,18 @@ import kotlin.math.sqrt
  * down. The large moon passes behind the planet and in front of it again, the small one stays
  * outside the rings. Stars and a few sparkles flicker.
  *
- * Drawn first in Claude Design (artboard Orbit). There the nebulae drift a little and the rings
- * tilt by a degree; here the nebulae stand still and the rings keep their middle tilt of 18
- * degrees. The artboard's 260 stars are about 150 here.
+ * Paper with depth (06.12.2026, artboard OrbitPaper), in four steps carried by size, tone and
+ * overlap more than by blur. Farthest the stars, behind the nebulae and as soft as they are; the
+ * nebulae pale under a breath of the ground; then the small planet, a little soft; then the ringed
+ * planet and its moons, sharp. Nearest of all a large moon half out of the picture at the left,
+ * turned away from the light, dark with a lit rim, its shadow the longest; it sways a few pixels.
+ * The light stands outside the frame, upper left, and glows into the corner. Towards the shelf the
+ * ground settles over stars, hairlines and the lower nebula.
+ *
+ * Drawn first in Claude Design (artboards Orbit, OrbitPaper). There the nebulae drift a little and
+ * the rings tilt by a degree; here the nebulae stand still and the rings keep their middle tilt of
+ * 18 degrees. The artboard's 260 stars are about 150 here. They lie behind the nebulae: those that
+ * a nebula would hide are left out, the rest are drawn soft from small pictures made once.
  */
 object Orbit : Picture("orbit", "Orbit") {
 
@@ -66,6 +82,25 @@ object Orbit : Picture("orbit", "Orbit") {
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
+    /** The ground's own gradient, from the upper left to the lower right. */
+    private fun sky() = LinearGradient(
+        0f, 0f, 1920f, 1080f,
+        intArrayOf(
+            Look.wallBase,
+            mix(Look.wall4, Look.wallBase, if (Look.light) 0.26f else 0.12f),
+            mix(Look.wall3, Look.wallBase, if (Look.light) 0.22f else 0.3f),
+        ),
+        floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+    )
+
+    /** How strongly the light outside the frame glows into the corner. */
+    private val glow get() = if (Look.light) 1f else if (night) 0.4f else 0.65f
+
+    /** How soft the farthest plane is, the stars and nebulae; the small planet comes next. */
+    private const val NEBULA_SOFT = 1.8f
+    private const val STAR_SOFT = 1.6f
+    private const val FAR_PLANET_SOFT = 1.1f
+
     private fun blurred(color: Int, radius: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
@@ -87,10 +122,8 @@ object Orbit : Picture("orbit", "Orbit") {
         addCircle(cx + ox, cy + oy, r2, Path.Direction.CW)
     }
 
-    /** The thin edge of light on the side of a disc that faces the light. */
-    private fun limb(cx: Float, cy: Float, r: Float) = Path().apply {
-        val from = 2.88f
-        val to = 4.97f
+    /** The thin edge of light on the side of a disc that faces the light, from angle [from] to [to]. */
+    private fun limb(cx: Float, cy: Float, r: Float, from: Float = 2.88f, to: Float = 4.97f) = Path().apply {
         arcTo(RectF(cx - r, cy - r, cx + r, cy + r), Math.toDegrees(from.toDouble()).toFloat(), Math.toDegrees((to - from).toDouble()).toFloat(), true)
     }
 
@@ -143,17 +176,27 @@ object Orbit : Picture("orbit", "Orbit") {
 
     override fun ground(canvas: Canvas) {
         val light = Look.light
-        val base = Look.wallBase
         val p = paint()
-        p.shader = LinearGradient(
-            0f, 0f, 1920f, 1080f,
-            intArrayOf(base, mix(Look.wall4, base, if (light) 0.26f else 0.12f), mix(Look.wall3, base, if (light) 0.22f else 0.3f)),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-        )
+        p.shader = sky()
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
         nebulae(canvas)
+        // A faint haze of the ground over the nebulae, so they sit far behind the planet.
+        p.shader = sky()
+        p.alpha = (0.2f * 255).toInt()
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+        p.alpha = 255
+        // The light outside the frame, upper left, glowing into the corner.
+        val sun = sunc
+        val g = glow
+        p.shader = RadialGradient(
+            -200f, -240f, 1300f,
+            intArrayOf(alpha(sun, g * 0.95f), alpha(sun, g * 0.55f), alpha(sun, g * 0.12f), alpha(sun, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(-200f, -240f, 1300f, p)
+        p.shader = null
 
         // The paths of the two moons as hairlines.
         val hair = line(alpha(if (light) ink else mix(Look.wall1, Color.WHITE, 0.6f), if (light) 0.22f else 0.16f), 1.5f)
@@ -165,7 +208,37 @@ object Orbit : Picture("orbit", "Orbit") {
             canvas.restore()
         }
 
-        farPlanet(canvas)
+        Depth.softly(canvas, RectF(282f, 592f, 392f, 702f), FAR_PLANET_SOFT) { farPlanet(it) }
+
+        // Towards the shelf the ground itself settles over what lies far: stars, hairlines, the lower nebula.
+        p.shader = ComposeShader(
+            sky(),
+            LinearGradient(0f, 790f, 0f, 1080f, intArrayOf(alpha(Color.WHITE, 0f), alpha(Color.WHITE, 0.85f), alpha(Color.WHITE, 0.92f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP),
+            PorterDuff.Mode.DST_IN,
+        )
+        canvas.drawRect(0f, 790f, 1920f, 1080f, p)
+        p.shader = null
+    }
+
+    /** How much of the calm towards the shelf lies over a point at [y]: what is far fades there. */
+    private fun calmAt(y: Float): Float = when {
+        y <= 790f -> 0f
+        y <= 906f -> 0.85f * (y - 790f) / 116f
+        else -> 0.85f + 0.07f * ((y - 906f) / 174f).coerceAtMost(1f)
+    }
+
+    /** Where the nebulae lie: the stars behind them do not show. */
+    private fun nebulaShapes(): List<Path> = nebulaList().map { n -> blob(n.x, n.y, n.rx * n.size, n.ry * n.size, n.rot, n.terms) }
+
+    private class Nebula(val x: Float, val y: Float, val rx: Float, val ry: Float, val rot: Float, val size: Float, val terms: Array<FloatArray>, val tone: Int)
+
+    private fun nebulaList(): List<Nebula> {
+        val one = arrayOf(floatArrayOf(2f, 0.1f, 0.6f), floatArrayOf(3f, 0.12f, 2.1f), floatArrayOf(5f, 0.07f, 4.0f), floatArrayOf(7f, 0.04f, 1.2f))
+        val two = arrayOf(floatArrayOf(2f, 0.12f, 3.4f), floatArrayOf(3f, 0.1f, 0.4f), floatArrayOf(4f, 0.06f, 2.2f), floatArrayOf(6f, 0.04f, 5.0f))
+        return listOf(
+            Nebula(1290f, 320f, 600f, 210f, -0.26f, 1f, one, 0), Nebula(1312f, 318f, 600f, 210f, -0.26f, 0.72f, one, 1), Nebula(1338f, 312f, 600f, 210f, -0.26f, 0.44f, one, 2),
+            Nebula(470f, 812f, 480f, 190f, 0.12f, 1f, two, 0), Nebula(452f, 820f, 480f, 190f, 0.12f, 0.64f, two, 1),
+        )
     }
 
     /** The nebulae: cut sheets laid over each other, the far ones close to the ground color, each with its shadow and a soft rim of light. */
@@ -176,16 +249,9 @@ object Orbit : Picture("orbit", "Orbit") {
         ) else listOf(
             mix(Look.wall2, base, 0.24f), mix(mix(Look.wall2, Look.wall4, 0.5f), base, 0.4f), mix(mix(Look.wall1, Look.wall4, 0.5f), base, 0.56f),
         )
-        val one = arrayOf(floatArrayOf(2f, 0.1f, 0.6f), floatArrayOf(3f, 0.12f, 2.1f), floatArrayOf(5f, 0.07f, 4.0f), floatArrayOf(7f, 0.04f, 1.2f))
-        val two = arrayOf(floatArrayOf(2f, 0.12f, 3.4f), floatArrayOf(3f, 0.1f, 0.4f), floatArrayOf(4f, 0.06f, 2.2f), floatArrayOf(6f, 0.04f, 5.0f))
-        class Nebula(val x: Float, val y: Float, val rx: Float, val ry: Float, val rot: Float, val size: Float, val terms: Array<FloatArray>, val tone: Int)
-        val all = listOf(
-            Nebula(1290f, 320f, 600f, 210f, -0.26f, 1f, one, 0), Nebula(1312f, 318f, 600f, 210f, -0.26f, 0.72f, one, 1), Nebula(1338f, 312f, 600f, 210f, -0.26f, 0.44f, one, 2),
-            Nebula(470f, 812f, 480f, 190f, 0.12f, 1f, two, 0), Nebula(452f, 820f, 480f, 190f, 0.12f, 0.64f, two, 1),
-        )
         val sun = sunc
-        val soft = blurred(0, 2.5f)
-        for (n in all) {
+        val soft = Depth.soft(paint(), NEBULA_SOFT)
+        for (n in nebulaList()) {
             val c = tones[n.tone]
             val shape = blob(n.x, n.y, n.rx * n.size, n.ry * n.size, n.rot, n.terms)
             Wallpaper.shadow(canvas, shape, 10f, 14f, 12f, Look.wallShadow * 0.5f)
@@ -273,7 +339,45 @@ object Orbit : Picture("orbit", "Orbit") {
                 m.setTranslate(pathX(a, 860f, 378.4f, cos6, sin6) - smallX, pathY(a, 860f, 378.4f, cos6, sin6) - smallY)
             }) { smallMoon(it, smallX, smallY) },
         )
+
+        // The near moon, in front of everything, sways a few pixels on a slow path of its own.
+        out.add(
+            Sheet(RectF(-12f, 360f, 380f, 1090f), move = { t, m ->
+                val way = (1 - cos(2 * PI.toFloat() * (t + 18f) / 71f)) / 2
+                m.setTranslate(-4f + 9f * way, 6f - 12f * way)
+            }) { nearMoon(it) },
+        )
         return out
+    }
+
+    /**
+     * The near moon: half out of the picture at the left, the largest disc of all, sharp and full,
+     * turned mostly away from the light so it stands dark against the far plane with a lit rim.
+     * It stands highest over what lies behind, so its shadow falls farthest.
+     */
+    private fun nearMoon(canvas: Canvas) {
+        val x = -30f
+        val y = 700f
+        val r = 215f
+        canvas.drawCircle(18f, 760f, r, blurred(alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f)), 40f))
+        val p = paint()
+        p.shader = LinearGradient(
+            x - r + 0.15f * 2 * r, y - r + 0.1f * 2 * r, x - r + 0.85f * 2 * r, y - r + 0.9f * 2 * r,
+            if (Look.light) mix(Look.wall2, Look.wall3, 0.5f) else mix(Look.wall2, Look.wall3, 0.55f),
+            if (Look.light) mix(Look.wall3, Color.BLACK, 0.8f) else mix(Look.wall3, Look.wallBase, 0.6f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(x, y, r, p)
+        p.shader = null
+        canvas.save()
+        canvas.clipPath(Path().apply { addCircle(x, y, r, Path.Direction.CW) })
+        p.color = alpha(deep, 0.18f)
+        canvas.drawCircle(60f, 596f, 24f, p)
+        canvas.drawCircle(120f, 706f, 16f, p)
+        canvas.drawCircle(41f, 806f, 13f, p)
+        canvas.drawCircle(150f, 636f, 7f, p)
+        canvas.drawPath(lune(x, y, r, -0.4f * r, -0.36f * r, r), blurred(alpha(deep, if (Look.light) 0.4f else 0.6f), 12f))
+        canvas.restore()
+        canvas.drawPath(limb(x, y, 213f, 3.9f, 5.75f), line(alpha(sunc, rimLight), 3f))
     }
 
     /** The planet: rings behind, the banded disc with its shadow and dark side, rings in front. */
@@ -438,56 +542,100 @@ object Orbit : Picture("orbit", "Orbit") {
     /**
      * Stars and sparkles: white points on the dark ground, small dark dots on the cream one. The
      * dice are asked in the artboard's order, so they stand where it has them; but only the first
-     * 150 that are not hidden by the planet or the far planet are kept, so this stays cheap.
+     * 150 that are not hidden by the planet, the far planet or a nebula are kept, so this stays
+     * cheap. They are the farthest plane, as soft as the nebulae, so each is drawn from a small
+     * picture of itself, blurred once, and only faded per frame. They lie under the haze of the
+     * ground and fade into the calm towards the shelf.
      */
     private fun stars(): Live {
         class Star(val x: Float, val y: Float, val r: Float, val light: Float, val seconds: Float, val ahead: Float)
         val twinkles = listOf(8f to 0f, 11f to 3f, 14f to 6f)
         val light = Look.light
+        val color = if (light) ink else Color.WHITE
+        val hidden = Region().apply {
+            val screen = Region(0, 0, 1920, 1080)
+            for (shape in nebulaShapes()) op(Region().apply { setPath(shape, screen) }, Region.Op.UNION)
+        }
+        // A star a little larger than a pixel, so it keeps its light under the softness of the far plane.
+        val pictures = HashMap<Int, Pair<Bitmap, Float>>()
+        fun picture(r: Float): Pair<Bitmap, Float> = pictures.getOrPut((r * 4).roundToInt()) {
+            val rr = (r * 4).roundToInt() / 4f
+            softPicture(Path().apply { addCircle(0f, 0f, rr, Path.Direction.CW) }, rr, color)
+        }
+        val veil = 1f - 0.2f
         val dice = Dice(17)
         val all = ArrayList<Star>()
+        val starPictures = ArrayList<Pair<Bitmap, Float>>()
         for (i in 0 until 260) {
             val x = dice.next() * 1920f
             val y = dice.next() * 1080f
-            val r = 0.8f + dice.next() * dice.next() * 2.2f
+            val r = 1.5f + dice.next() * dice.next() * 2.4f
             val o = 0.3f + dice.next() * 0.55f
             val skip = dice.next()
             // The upper left stays calm for the clock.
             if (x < 700 && y < 360 && skip < 0.7f) continue
             if (all.size >= 150) continue
             if (hypot(x - CX, y - CY) < PR - 8 || hypot(x - 330f, y - 640f) < 46f) continue
+            if (hidden.contains(x.toInt(), y.toInt())) continue
+            val shown = minOf(1f, (if (light) o * 0.8f else o) * 1.25f) * veil * (1 - calmAt(y))
+            if (shown < 0.03f) continue
             val (seconds, ahead) = twinkles[i % 3]
-            all.add(Star(x, y, r, if (light) o * 0.75f else o, seconds, ahead))
+            all.add(Star(x, y, r, shown, seconds, ahead))
+            starPictures.add(picture(r))
         }
-        class Spark(val shape: Path, val seconds: Float, val ahead: Float)
-        val sparks = List(11) { i ->
+        class Spark(val x: Float, val y: Float, val picture: Pair<Bitmap, Float>, val light: Float, val seconds: Float, val ahead: Float)
+        val sparkLight = (if (light) 0.6f else 0.9f) * veil
+        val sparks = ArrayList<Spark>()
+        for (i in 0 until 11) {
             val x = floor(720 + dice.next() * 1180 + 0.5f)
             val y = floor(40 + dice.next() * 740 + 0.5f)
             val s = floor(6 + dice.next() * 7 + 0.5f)
+            if (hidden.contains(x.toInt(), y.toInt())) continue
             val shape = Path().apply {
-                moveTo(x, y - s)
-                quadTo(x, y, x + s, y)
-                quadTo(x, y, x, y + s)
-                quadTo(x, y, x - s, y)
-                quadTo(x, y, x, y - s)
+                moveTo(0f, -s)
+                quadTo(0f, 0f, s, 0f)
+                quadTo(0f, 0f, 0f, s)
+                quadTo(0f, 0f, -s, 0f)
+                quadTo(0f, 0f, 0f, -s)
                 close()
             }
             val (seconds, ahead) = twinkles[i % 3]
-            Spark(shape, seconds, ahead)
+            sparks.add(Spark(x, y, softPicture(shape, s, color), sparkLight * (1 - calmAt(y)), seconds, ahead))
         }
-        val color = if (light) ink else Color.WHITE
-        val sparkLight = if (light) 0.6f else 0.9f
-        val point = Paint(Paint.ANTI_ALIAS_FLAG)
+        val point = Paint(Paint.FILTER_BITMAP_FLAG)
         val turn = 2 * PI.toFloat()
+        val to = RectF()
         return Live { canvas, t ->
-            for (star in all) {
-                point.color = alpha(color, star.light * (1f - 0.7f * (1 - cos(turn * (t + star.ahead) / star.seconds)) / 2))
-                canvas.drawCircle(star.x, star.y, star.r, point)
+            all.forEachIndexed { i, star ->
+                point.alpha = (255 * star.light * (1f - 0.7f * (1 - cos(turn * (t + star.ahead) / star.seconds)) / 2)).toInt()
+                val (bitmap, half) = starPictures[i]
+                to.set(star.x - half, star.y - half, star.x + half, star.y + half)
+                canvas.drawBitmap(bitmap, null, to, point)
             }
             for (spark in sparks) {
-                point.color = alpha(color, sparkLight * (1f - 0.7f * (1 - cos(turn * (t + spark.ahead) / spark.seconds)) / 2))
-                canvas.drawPath(spark.shape, point)
+                point.alpha = (255 * spark.light * (1f - 0.7f * (1 - cos(turn * (t + spark.ahead) / spark.seconds)) / 2)).toInt()
+                val (bitmap, half) = spark.picture
+                to.set(spark.x - half, spark.y - half, spark.x + half, spark.y + half)
+                canvas.drawBitmap(bitmap, null, to, point)
             }
         }
+    }
+
+    /**
+     * A small picture of [shape], which lies around the point 0, 0 and reaches [reach] out, in
+     * [color] and [STAR_SOFT] soft: drawn and blurred once, then only put down and faded. Drawn at
+     * twice the design's size, so it stays fine on a large screen. Says how far it reaches out
+     * with its blur, in the design's measure.
+     */
+    private fun softPicture(shape: Path, reach: Float, color: Int): Pair<Bitmap, Float> {
+        val half = reach + Depth.room(STAR_SOFT) + 1f
+        val scale = 2f
+        val size = ceil(2 * half * scale).toInt()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bitmap)
+        c.scale(scale, scale)
+        c.translate(half, half)
+        c.drawPath(shape, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }, STAR_SOFT))
+        return bitmap to half
     }
 }
