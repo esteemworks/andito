@@ -178,8 +178,13 @@ object Dunes : Picture("dunes", "Dunes") {
             var top = ridge.base - ridge.swing * 1.4f - 50f
             if ((bands.getOrNull(i) ?: 0f) > 0f) top = minOf(top, ridge.base - 70f)
             for ((at, size) in cacti[i].orEmpty()) top = minOf(top, ridge.height(at) + 4f + size * 6f - 120f * size - 4f)
+            // Below the lowest crest of the next ridge nothing of this one is ever seen. The sheet
+            // ends a good way below that, so its end stays hidden through glass too, and the
+            // three soft ones are blurred in half the time (06.12.2026).
+            val next = ridges.getOrNull(i + 1)
+            val bottom = if (next == null) 1100f else minOf(1100f, next.base + next.swing * 1.35f + 160f)
             out.add(
-                Sheet(RectF(-60f, top, 1980f, 1100f), move = { t, m -> m.setTranslate(Scene.swing(t, seconds, far), 0f) }, soft = softness[i]) {
+                Sheet(RectF(-60f, top, 1980f, bottom), move = { t, m -> m.setTranslate(Scene.swing(t, seconds, far), 0f) }, soft = softness[i]) {
                     ridge(it, i, ridge, sun, ripples[i], bands.getOrNull(i) ?: 0f)
                 },
             )
