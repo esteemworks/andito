@@ -23,12 +23,20 @@ import kotlin.math.sqrt
  * is folded along a leaning arete into a lit and a shaded facet, the two middle ranges carry
  * snow, the two nearest a row of pines along their crest.
  *
+ * Paper with depth (06.12.2026, artboard PeaksPaper): depth comes mostly from the air, far ranges
+ * pale and near ones deep, and a band of air lies at the foot of each far range. The blur is
+ * mild: the farthest range 2, the next 1.2, the third 0.6, the near ones sharp, and the light
+ * behind the farthest range is as soft as it, in a wider glow; in the morning it rises low on
+ * the left. Pines shrink with distance: small ones in the low saddles of the middle range, clear
+ * of the snow, larger ones on the two near ranges, and two big ones in each bottom corner, cut
+ * by the edges, frame it all and rock a little. Under the shelf the near range settles darker.
+ *
  * What moves: the five nearer ranges drift sideways, each by its own measure and the near ones
- * furthest, two bands of mist drift in the valleys between them, birds cross the sky by day and
- * stars flicker at night. The sky, the light with its sheets and the farthest range stand still:
- * the TV can afford about six sheets as wide as the screen, and the farthest range drifted by
- * four pixels only. The design had a third band of mist, the lowest one; it was left out for the
- * same reason.
+ * furthest, two bands of mist drift in the valleys between them, the corner pines rock, birds
+ * cross the sky by day and stars flicker at night. The sky, the light with its sheets and the
+ * farthest range stand still: the TV can afford about six sheets as wide as the screen, and the
+ * farthest range drifted by four pixels only. The design had a third band of mist, the lowest
+ * one; it was left out for the same reason.
  */
 object Peaks : Picture("peaks", "Peaks") {
 
@@ -54,6 +62,15 @@ object Peaks : Picture("peaks", "Peaks") {
     /** How far each range drifts to either side, and in how many seconds. The farthest stands still in the ground. */
     private val drifts = listOf(0f to 0f, -7f to 91f, 11f to 79f, -16f to 67f, 23f to 57f, -32f to 48f)
 
+    /** How soft each range is, from the farthest: only the three far ones, mildly. */
+    private val softness = floatArrayOf(Depth.FAR, 1.2f, 0.6f, 0f, 0f, 0f)
+
+    /** How strong the band of air is that lies at the foot of the range before each one, the farther the stronger. */
+    private val airs = floatArrayOf(0f, 1f, 0.9f, 0.75f)
+
+    /** The pines' size on each range: none on the far ones, small in the middle, large in front. */
+    private val pines = floatArrayOf(0f, 0f, 0f, 22f, 44f, 76f)
+
     /** One range cut for this hour: where the light stands decides its gap, its lit sides and the leaning of its aretes. */
     private class Chain(
         val index: Int, val def: Def, val line: List<Spot>, val top: Float,
@@ -72,9 +89,9 @@ object Peaks : Picture("peaks", "Peaks") {
 
     private fun sq(v: Float) = v * v
 
-    /** Where the light stands from left to right at this hour. */
+    /** Where the light stands from left to right at this hour: low on the left in the morning, low on the right in the evening. */
     private fun sunX() = when (Look.phase) {
-        Phase.MORNING -> 1080f
+        Phase.MORNING -> 740f
         Phase.DAY -> 1330f
         Phase.EVENING -> 1400f
         Phase.NIGHT -> 1250f
@@ -84,7 +101,7 @@ object Peaks : Picture("peaks", "Peaks") {
     private fun light(far: Chain): Light {
         val x = sunX()
         val r = when (Look.phase) {
-            Phase.MORNING -> 92f
+            Phase.MORNING -> 88f
             Phase.DAY -> 66f
             Phase.EVENING -> 104f
             Phase.NIGHT -> 56f
@@ -227,15 +244,18 @@ object Peaks : Picture("peaks", "Peaks") {
             }
         }
 
-        // The two nearest ranges carry pines along their crest: three stacked triangles and a stub of a trunk.
+        // The nearer ranges carry pines along their crest: three stacked triangles and a stub of a
+        // trunk. They shrink with distance; on the middle range only small ones stand in the low
+        // saddles, clear of the snow.
         val trees = Path()
         val treesLit = Path()
-        if (index >= 4) {
-            val size = if (index == 4) 44f else 76f
+        val size = pines[index]
+        if (size > 0f) {
             var tx = -170f
             while (tx < 2090f) {
                 tx += size * (0.2f + dice.next() * 0.5f)
                 if (dice.next() < 0.16f) tx += size * (0.8f + dice.next() * 2.6f)
+                if (index == 3 && height(line, tx) < base - amp * 0.3f) continue
                 val s = size * (0.55f + dice.next() * 0.75f)
                 val w = s * 0.3f
                 val x0 = tx
@@ -260,17 +280,19 @@ object Peaks : Picture("peaks", "Peaks") {
         val p = paint()
         p.shader = LinearGradient(0f, 0f, 0f, 700f, intArrayOf(Look.wallBase, skyAir, horizon), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
-        // A breath of light around where the sun stands, far weaker than the sheets in front of it.
+        // A wide glow around where the sun stands, bright close to it and long in running out.
         val glare = if (night) 0.16f else if (Look.light) 0.55f else 0.34f
         p.shader = RadialGradient(
-            sun.x, sun.y, sun.r * (if (night) 5f else 7f),
-            intArrayOf(alpha(sun.color, glare), alpha(sun.color, glare * 0.28f), alpha(sun.color, 0f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP,
+            sun.x, sun.y, sun.r * (if (night) 6f else 9f),
+            intArrayOf(alpha(sun.color, glare * 1.7f), alpha(sun.color, glare), alpha(sun.color, glare * 0.22f), alpha(sun.color, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
         // Three sheets behind the disc, each casting its shadow on the one behind it. In the
-        // design they rose and sank by a few pixels; here they stand still, as in Dunes.
+        // design they rose and sank by a few pixels; here they stand still, as in Dunes. Sheets
+        // and disc are as soft as the farthest range in front of them (06.12.2026).
         val ring = if (Look.light) mix(sun.color, horizon, 0.55f) else mix(sun.color, skyAir, 0.30f)
         val shade = Paint(Paint.ANTI_ALIAS_FLAG)
         fun sheet(radius: Float, shown: Float, dark: Float) {
@@ -278,7 +300,8 @@ object Peaks : Picture("peaks", "Peaks") {
             shade.color = alpha(Color.BLACK, (Look.wallShadow * dark).coerceIn(0f, 1f))
             canvas.drawCircle(sun.x, sun.y + 14f, radius, shade)
             p.color = alpha(ring, shown)
-            canvas.drawCircle(sun.x, sun.y, radius, p)
+            canvas.drawCircle(sun.x, sun.y, radius, Depth.soft(p, Depth.FAR))
+            p.maskFilter = null
         }
         sheet(sun.r * 3.9f, 0.38f, 0.5f)
         sheet(sun.r * 2.7f, 0.5f, 0.55f)
@@ -287,10 +310,73 @@ object Peaks : Picture("peaks", "Peaks") {
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
         canvas.drawCircle(sun.x, sun.y + 8f, sun.r, shade)
         p.shader = RadialGradient(sun.x - sun.r * 0.25f, sun.y - sun.r * 0.25f, sun.r * 1.3f, sun.color, sun.rim, Shader.TileMode.CLAMP)
-        canvas.drawCircle(sun.x, sun.y, sun.r, p)
+        canvas.drawCircle(sun.x, sun.y, sun.r, Depth.soft(p, Depth.FAR))
+        p.maskFilter = null
 
-        // The farthest range, with the light in its gap.
-        chain(canvas, far, sun)
+        // The farthest range, with the light in its gap, soft as a whole. Below the valleys of
+        // the next range nothing of it is ever seen, so its soft copy ends there.
+        Depth.softly(canvas, RectF(-20f, far.top - 40f, 1940f, defs[1].base + 150f), softness[0]) { chain(it, far, sun) }
+        // The band of air at the foot of the farthest range.
+        air(canvas, 1, sun)
+    }
+
+    /** The mist's own color, of which the bands of air between the ranges are made. */
+    private fun mistColor(sun: Light) = mix(sun.color, air, if (Look.light) 0.55f else 0.34f)
+
+    /** A breath of air at the foot of the range before [index], so the two part. */
+    private fun air(canvas: Canvas, index: Int, sun: Light) {
+        val strength = airs.getOrNull(index) ?: 0f
+        if (strength <= 0f) return
+        val top = defs[index - 1].base - 100f
+        val c = mistColor(sun)
+        val p = paint()
+        p.shader = LinearGradient(0f, top, 0f, top + 160f, intArrayOf(alpha(c, 0f), alpha(c, 0.16f * strength), alpha(c, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, top, 2120f, top + 160f, p)
+    }
+
+    /** Towards the bottom, where the shelf lies, the deep tone of the nearest range settles over the picture. */
+    private fun calm(canvas: Canvas) {
+        val c = deep
+        val p = paint()
+        p.shader = LinearGradient(0f, 780f, 0f, 1080f, intArrayOf(alpha(c, 0f), alpha(c, 0.5f), alpha(c, 0.7f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, 780f, 2120f, 1140f, p)
+    }
+
+    /** A big pine for the corners: the cut of the pines on the ranges, many times larger. The lit half goes into [lit]. */
+    private fun bigPine(into: Path, lit: Path, x: Float, y: Float, s: Float, sunX: Float) {
+        val w = s * 0.34f
+        fun side(m: Float) = listOf(
+            Spot(x, y - s), Spot(x + m * w * 0.42f, y - s * 0.74f), Spot(x + m * w * 0.22f, y - s * 0.74f),
+            Spot(x + m * w * 0.64f, y - s * 0.48f), Spot(x + m * w * 0.36f, y - s * 0.48f),
+            Spot(x + m * w * 0.86f, y - s * 0.22f), Spot(x + m * w * 0.5f, y - s * 0.22f), Spot(x + m * w, y),
+        )
+        val trunk = listOf(Spot(x + w * 0.07f, y), Spot(x + w * 0.07f, y + s * 0.3f), Spot(x - w * 0.07f, y + s * 0.3f), Spot(x - w * 0.07f, y))
+        into.corners(side(1f) + trunk + side(-1f).reversed())
+        lit.corners(side(if (sunX < x) -1f else 1f) + Spot(x, y))
+    }
+
+    /** The two big pines of one bottom corner, nearer than every range and cut by the edge, rocking a little around their foot. */
+    private fun frame(left: Boolean, sun: Light): Sheet {
+        val trees = Path()
+        val lit = Path()
+        val stand = if (left) listOf(floatArrayOf(-40f, 930f, 330f), floatArrayOf(96f, 950f, 220f)) else listOf(floatArrayOf(1890f, 930f, 350f), floatArrayOf(1770f, 960f, 230f))
+        for ((x, y, s) in stand) bigPine(trees, lit, x, y, s, sun.x)
+        val tree = mix(mix(deep, air, 0.95f), Color.BLACK, if (Look.light) 0.36f else 0.5f)
+        val treeLit = mix(tree, mix(Look.wall2, sun.color, 0.7f), 0.8f)
+        val pivotX = if (left) 40f else 1880f
+        val seconds = if (left) 10f else 12f
+        val at = if (left) RectF(-12f, 590f, 184f, 1040f) else RectF(1684f, 570f, 1932f, 1040f)
+        return Sheet(at, move = { t, m -> m.setRotate(Scene.swing(t, seconds, 0.4f), pivotX, 960f) }) { canvas ->
+            val p = paint()
+            p.color = tree
+            canvas.drawPath(trees, p)
+            p.color = treeLit
+            canvas.drawPath(lit, p)
+            canvas.save()
+            canvas.clipPath(trees)
+            calm(canvas)
+            canvas.restore()
+        }
     }
 
     override fun pieces(): List<Piece> {
@@ -309,14 +395,29 @@ object Peaks : Picture("peaks", "Peaks") {
             // sheet ends a good way below that, so that its end stays hidden through glass too,
             // where every edge is blurred wide.
             val bottom = if (i < 5) defs[i + 1].base + defs[i + 1].amp * 0.1f + 160f else 1100f
+            // Above the crest lies the shadow: 12 up and the reach of its blur. Higher still may
+            // lie the band of air at the foot of the range behind, which drifts with this one.
+            val top = if ((airs.getOrNull(i) ?: 0f) > 0f && i > 1) minOf(chain.top - 40f, defs[i - 1].base - 100f) else chain.top - 40f
             out.add(
                 Sheet(
-                    // Above the crest lies the shadow: 12 up and the reach of its blur.
-                    RectF(-abs(reach) - 6f, chain.top - 40f, 1926f + abs(reach), bottom),
+                    RectF(-abs(reach) - 6f, top, 1926f + abs(reach), bottom),
                     move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reach), 0f) },
-                ) { chain(it, chain, sun) },
+                    soft = softness[i],
+                ) {
+                    if (i > 1) air(it, i, sun)
+                    chain(it, chain, sun)
+                    // Under the shelf the near ranges settle darker.
+                    if (i >= 3) {
+                        it.save()
+                        it.clipPath(Path(chain.shape).apply { op(chain.trees, Path.Op.UNION) })
+                        calm(it)
+                        it.restore()
+                    }
+                },
             )
         }
+        out.add(frame(true, sun))
+        out.add(frame(false, sun))
         // The birds come last: they fly in front of every sheet. As the first piece they flew
         // behind the hills wherever their way dipped below a crest (17.11.2026).
         if (!night) out.add(

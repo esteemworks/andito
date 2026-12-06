@@ -23,12 +23,22 @@ import kotlin.math.sqrt
  * with a lighthouse, on the right a small island, and towards the viewer seven rows of waves,
  * each one larger, with a pale rim along its crest and stripes of light lying on it.
  *
+ * Paper with depth (06.12.2026, artboard TidePaper): depth comes mostly from the air and from the
+ * waves growing towards the viewer. The blur is mild: the light, the far land and the clouds 2,
+ * the near headland with its lighthouse 1.2, the two far rows of waves, their stripes of light
+ * and a second, small sail far out near the horizon 0.6; the boat, a buoy and the near rows stay
+ * sharp. A band of air lies along the horizon in front of the far land, another over the far
+ * rows. The light rises low on the left in the morning and sets low on the right, in a wider
+ * glow. A red buoy rides on the fifth row, nearer and larger than the boat, on its own shadow.
+ * Under the shelf the deep tone of the sea settles over the near rows.
+ *
  * What moves: six rows of waves slide sideways and rise and fall a little, each by its own
  * measure and the near ones most; a sailing boat between the second and third row heaves and
- * rocks; gulls cross the sky by day; at night stars flicker and the lighthouse lamp breathes.
- * The sky, the light, the clouds, the land and the farthest row of waves stand still. In the
- * design the clouds slid too and every row was two sheets; one sheet per row, with the pale rim
- * and the body together, is what the TV can afford.
+ * rocks, the buoy rides its row and rocks too; gulls cross the sky by day; at night stars
+ * flicker and the lighthouse lamp breathes. The sky, the light, the clouds, the land, the far
+ * sail and the farthest row of waves stand still. In the design the clouds slid too and every
+ * row was two sheets; one sheet per row, with the pale rim and the body together, is what the
+ * TV can afford.
  */
 object Tide : Picture("tide", "Tide") {
 
@@ -39,9 +49,9 @@ object Tide : Picture("tide", "Tide") {
 
     private fun light(): Light {
         val (x, y, r) = when (Look.phase) {
-            Phase.MORNING -> Triple(1180f, 474f, 136f)
+            Phase.MORNING -> Triple(820f, 474f, 136f)
             Phase.DAY -> Triple(1340f, 436f, 112f)
-            Phase.EVENING -> Triple(1300f, 480f, 150f)
+            Phase.EVENING -> Triple(1420f, 480f, 150f)
             Phase.NIGHT -> Triple(1230f, 440f, 104f)
         }
         val warm = mix(Look.wall1, Look.wall4, 0.6f)
@@ -62,6 +72,7 @@ object Tide : Picture("tide", "Tide") {
     private val horizon get() = mix(Look.wall1, Look.wallBase, if (Look.light) 0.6f else 0.5f)
     private val ink get() = mix(Look.wall3, Color.BLACK, if (Look.light) 0.42f else 0.30f)
     private val rimLight get() = if (Look.light) 0.6f else 0.34f
+    private val sail get() = if (Look.light) mix(Color.WHITE, Look.wall1, 0.6f) else mix(Look.wall1, light().color, 0.6f)
 
     // The sea runs from the tone of the air at the horizon through the middle tone to the deep one at the viewer's feet.
     private val deep get() = mix(Look.wall3, Color.BLACK, if (Look.light) 0.86f else 0.62f)
@@ -95,6 +106,9 @@ object Tide : Picture("tide", "Tide") {
 
     /** How far each row rises and falls and in how many seconds. */
     private val heaves = listOf(1.5f to 13f, 2f to 11f, 3f to 12.5f, 4f to 10f, 5f to 11.5f, 7f to 9f, 9f to 10.5f)
+
+    /** How soft each row is: the two far ones mildly, the near ones sharp. */
+    private val softness = floatArrayOf(0.6f, 0.6f, 0f, 0f, 0f, 0f, 0f)
 
     /** The stripes of light on each row: where they lie, how wide they are against the light and how far beside it. */
     private val glintDefs = listOf(
@@ -215,6 +229,9 @@ object Tide : Picture("tide", "Tide") {
         return Land(from.toFloat(), to.toFloat(), share, top, shape, height)
     }
 
+    /** How soft each land is: the far headland and the island as soft as the light, the near headland less. */
+    private val landSoftness = floatArrayOf(Depth.FAR, Depth.FAR, 1.2f)
+
     /** A far headland, the island, and the near headland with the lighthouse, in that order. */
     private fun lands() = listOf(
         land(-160, 980, 10, 0.2f) { headY(it, -160f, 980f, 60f, 0.4f) },
@@ -249,15 +266,18 @@ object Tide : Picture("tide", "Tide") {
         val p = paint()
         p.shader = LinearGradient(0f, 0f, 0f, HY, intArrayOf(Look.wallBase, skyAir, horizon), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+        // A wide glow around the light, bright close to it and long in running out.
         val glare = if (night) 0.16f else if (Look.light) 0.55f else 0.34f
         p.shader = RadialGradient(
-            sun.x, sun.y, sun.r * (if (night) 4f else 5f),
-            intArrayOf(alpha(sun.color, glare), alpha(sun.color, glare * 0.28f), alpha(sun.color, 0f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP,
+            sun.x, sun.y, sun.r * (if (night) 5f else 6.5f),
+            intArrayOf(alpha(sun.color, glare * 1.7f), alpha(sun.color, glare), alpha(sun.color, glare * 0.22f), alpha(sun.color, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
-        // Three sheets behind the disc, each casting its shadow on the one behind it. The sea in front of them does the moving.
+        // Three sheets behind the disc, each casting its shadow on the one behind it. The sea in
+        // front of them does the moving. Sheets and disc are as soft as the far land (06.12.2026).
         val ring = if (Look.light) mix(sun.color, horizon, 0.55f) else mix(sun.color, skyAir, 0.30f)
         val shade = Paint(Paint.ANTI_ALIAS_FLAG)
         fun sheet(radius: Float, shown: Float, dark: Float) {
@@ -265,7 +285,8 @@ object Tide : Picture("tide", "Tide") {
             shade.color = alpha(Color.BLACK, (Look.wallShadow * dark).coerceIn(0f, 1f))
             canvas.drawCircle(sun.x, sun.y + 14f, radius, shade)
             p.color = alpha(ring, shown)
-            canvas.drawCircle(sun.x, sun.y, radius, p)
+            canvas.drawCircle(sun.x, sun.y, radius, Depth.soft(p, Depth.FAR))
+            p.maskFilter = null
         }
         sheet(sun.r * 2.9f, 0.38f, 0.5f)
         sheet(sun.r * 2.15f, 0.5f, 0.55f)
@@ -274,40 +295,82 @@ object Tide : Picture("tide", "Tide") {
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
         canvas.drawCircle(sun.x, sun.y + 8f, sun.r, shade)
         p.shader = RadialGradient(sun.x - sun.r * 0.25f, sun.y - sun.r * 0.25f, sun.r * 1.3f, sun.color, sun.rim, Shader.TileMode.CLAMP)
-        canvas.drawCircle(sun.x, sun.y, sun.r, p)
+        canvas.drawCircle(sun.x, sun.y, sun.r, Depth.soft(p, Depth.FAR))
+        p.maskFilter = null
         p.shader = null
 
-        // Long flat clouds: a lighter rim along the top, because the darker underside lies a little lower.
+        // Long flat clouds, as soft as the far land: a lighter rim along the top, because the
+        // darker underside lies a little lower.
         val cloud = mix(mix(Look.wall1, sun.color, 0.5f), skyAir, if (Look.light) 0.6f else 0.36f)
         for (c in clouds(sun)) {
             Wallpaper.shadow(canvas, c, 0f, 9f, 5f, Look.wallShadow * 0.7f)
             p.color = mix(sun.color, cloud, 0.5f)
-            canvas.drawPath(c, p)
+            canvas.drawPath(c, Depth.soft(p, Depth.FAR))
             canvas.save()
             canvas.translate(0f, 5f)
             p.color = cloud
             canvas.drawPath(c, p)
             canvas.restore()
+            p.maskFilter = null
         }
 
-        // Land on the horizon, each sheet with its shadow on the sky and a line of light along its top.
-        val rim = line(2f, alpha(sun.color, rimLight))
-        for (l in lands()) {
+        // Land on the horizon, each sheet with its shadow on the sky and a line of light along its
+        // top; a band of air along the horizon parts the near headland from the far land.
+        lands().forEachIndexed { i, l ->
+            if (i == 2) air(canvas, 375f, 1f)
+            val soft = landSoftness[i]
             Wallpaper.shadow(canvas, l.shape, 0f, -6f, 5f, Look.wallShadow * 0.5f)
             p.color = mix(deep, mix(horizon, air, 0.5f), l.share)
-            canvas.drawPath(l.shape, p)
-            canvas.drawPath(l.top, rim)
+            canvas.drawPath(l.shape, Depth.soft(p, soft))
+            canvas.drawPath(l.top, Depth.soft(line(2f, alpha(sun.color, rimLight)), soft))
+            p.maskFilter = null
         }
-        lighthouse(canvas, sun)
+        // The lighthouse is as soft as its headland.
+        Depth.softly(canvas, RectF(HOUSE_X - 12f, houseY - 76f, HOUSE_X + 12f, houseY + 2f), landSoftness[2]) { lighthouse(it, sun) }
 
-        // The sea, with two stripes of light far out, and the farthest row of waves.
+        // The sea, with two stripes of light far out, a small sail far away, and the farthest row of waves.
         p.shader = LinearGradient(0f, HY, 0f, 620f, mix(far, horizon, 0.55f), tone(0.15f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, HY, 1920f, 1080f, p)
         p.shader = null
         p.color = glint(far, sun)
+        Depth.soft(p, softness[0])
         canvas.drawPath(lens(sun.x, 477f, sun.r * 0.84f, 2.6f), p)
         canvas.drawPath(lens(sun.x + sun.r * 0.08f, 487f, sun.r * 0.66f, 2.6f), p)
-        row(canvas, rows()[0], sun)
+        p.maskFilter = null
+        Depth.softly(canvas, RectF(1464f, 446f, 1510f, 503f), softness[0]) { farBoat(it) }
+        // Below the trough of the next row nothing of the farthest one is ever seen.
+        Depth.softly(canvas, RectF(-20f, 460f, 1940f, 600f), softness[0]) { row(it, rows()[0], sun) }
+    }
+
+    /** A breath of the horizon's own color across the picture, at [top] and 160 high, so two planes part. */
+    private fun air(canvas: Canvas, top: Float, strength: Float) {
+        val c = horizon
+        val p = paint()
+        p.shader = LinearGradient(0f, top, 0f, top + 160f, intArrayOf(alpha(c, 0f), alpha(c, 0.16f * strength), alpha(c, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, top, 2120f, top + 160f, p)
+    }
+
+    /** Towards the bottom, where the shelf lies, the deep tone of the sea settles over the picture. */
+    private fun calm(canvas: Canvas) {
+        val c = deep
+        val p = paint()
+        p.shader = LinearGradient(0f, 780f, 0f, 1080f, intArrayOf(alpha(c, 0f), alpha(c, 0.5f), alpha(c, 0.7f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, 780f, 2120f, 1180f, p)
+    }
+
+    /** A second sail far out near the horizon, small and pale in the air. */
+    private fun farBoat(canvas: Canvas) {
+        val p = paint()
+        canvas.save()
+        canvas.translate(1486f, 494f)
+        canvas.scale(0.34f, 0.34f)
+        p.color = mix(ink, air, 0.4f)
+        canvas.drawRect(-1.5f, -138f, 1.5f, 0f, p)
+        canvas.drawPath(Path().apply { moveTo(-56f, -4f); lineTo(64f, -4f); lineTo(46f, 22f); lineTo(-40f, 22f); close() }, p)
+        p.color = mix(sail, air, 0.55f)
+        canvas.drawPath(Path().apply { moveTo(5f, -122f); quadTo(46f, -70f, 62f, -12f); lineTo(5f, -12f); close() }, p)
+        canvas.drawPath(Path().apply { moveTo(-5f, -106f); quadTo(-30f, -58f, -46f, -14f); lineTo(-5f, -14f); close() }, p)
+        canvas.restore()
     }
 
     private fun lighthouse(canvas: Canvas, sun: Light) {
@@ -346,12 +409,22 @@ object Tide : Picture("tide", "Tide") {
             // ends a good way below it, so that its end stays hidden through glass too.
             val top = row.y - row.highest - (4f + near * 10f) - (if (k < 2) 12f else 24f) - 4f
             val bottom = if (k < 6) rowDefs[k + 1].first + heaves[k + 1].first + heave + 150f else 1100f
+            // Over the far rows lies a band of air, drawn into the second row, which it covers whole.
+            val ride = { t: Float, m: android.graphics.Matrix -> m.setTranslate(Scene.swing(t, slideSeconds, slide), Scene.swing(t, heaveSeconds, heave)) }
             out.add(
-                Sheet(
-                    RectF(-abs(slide) - 8f, top, 1928f + abs(slide), bottom),
-                    move = { t, m -> m.setTranslate(Scene.swing(t, slideSeconds, slide), Scene.swing(t, heaveSeconds, heave)) },
-                ) { row(it, row, sun) },
+                Sheet(RectF(-abs(slide) - 8f, if (k == 1) minOf(top, 450f) else top, 1928f + abs(slide), bottom), move = ride, soft = softness[k]) {
+                    row(it, row, sun)
+                    if (k == 1) air(it, 450f, 0.9f)
+                    // Under the shelf the near rows settle darker.
+                    if (k >= 5) {
+                        it.save()
+                        it.clipPath(row.shape)
+                        calm(it)
+                        it.restore()
+                    }
+                },
             )
+            if (k == 5) out.add(buoy(sun, ride))
         }
         // The birds come last: they fly in front of every sheet. As the first piece they flew
         // behind the hills wherever their way dipped below a crest (17.11.2026).
@@ -369,9 +442,48 @@ object Tide : Picture("tide", "Tide") {
         return out
     }
 
+    /**
+     * A red buoy on the fifth row, nearer and larger than the boat. It rides with its row as
+     * [ride] moves it, heaves a little more on its own and rocks around its foot.
+     */
+    private fun buoy(sun: Light, ride: (Float, android.graphics.Matrix) -> Unit): Sheet {
+        val x = 1560f
+        val y = rowDefs[5].first - 6f
+        val red = Color.rgb(214, 64, 52)
+        return Sheet(
+            RectF(x - 64f, y - 104f, x + 70f, y + 34f),
+            move = { t, m ->
+                ride(t, m)
+                m.preTranslate(0f, Scene.swing(t, 7f, 4f))
+                m.preRotate(Scene.swing(t, 6f, 3.25f), x + 4f, y + 14f)
+            },
+        ) { canvas ->
+            val p = paint()
+            canvas.save()
+            canvas.translate(x, y)
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG)
+            shade.color = alpha(Color.BLACK, (Look.wallShadow * 1.1f).coerceIn(0f, 1f))
+            shade.maskFilter = BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL)
+            canvas.drawOval(4f - 44f, 8f - 6f, 4f + 44f, 8f + 6f, shade)
+            p.color = mix(red, deep, 0.82f)
+            canvas.drawPath(Path().apply { moveTo(-30f, 0f); lineTo(-16f, -60f); lineTo(16f, -60f); lineTo(30f, 0f); close() }, p)
+            p.color = mix(Color.WHITE, sail, 0.5f)
+            canvas.drawPath(Path().apply { moveTo(-24f, -24f); lineTo(-20f, -40f); lineTo(20f, -40f); lineTo(24f, -24f); close() }, p)
+            p.color = alpha(Color.BLACK, 0.16f)
+            canvas.drawPath(Path().apply { moveTo(4f, -60f); lineTo(16f, -60f); lineTo(30f, 0f); lineTo(14f, 0f); close() }, p)
+            p.color = ink
+            canvas.drawPath(Path().apply { moveTo(-34f, 0f); lineTo(34f, 0f); lineTo(28f, 10f); lineTo(-28f, 10f); close() }, p)
+            canvas.drawRect(-2f, -84f, 2f, -60f, p)
+            p.color = if (night) Color.rgb(255, 214, 120) else mix(red, Color.WHITE, 0.6f)
+            canvas.drawCircle(0f, -88f, 6f, p)
+            canvas.drawLine(-16f, -60f, -30f, 0f, line(2.5f, alpha(sun.color, rimLight)))
+            canvas.restore()
+        }
+    }
+
     /** The boat rides between the second and the third row. It heaves and rocks around the middle of its hull. */
     private fun boat(sun: Light): Sheet {
-        val sail = if (Look.light) mix(Color.WHITE, Look.wall1, 0.6f) else mix(Look.wall1, sun.color, 0.6f)
+        val sail = sail
         return Sheet(
             RectF(780f, 368f, 946f, 572f),
             move = { t, m ->
@@ -405,14 +517,17 @@ object Tide : Picture("tide", "Tide") {
         }
     }
 
-    /** The lamp of the lighthouse at night, breathing slowly in its own time. */
+    /** The lamp of the lighthouse at night, breathing slowly in its own time, as soft at its edge as the lighthouse. */
     private fun lamp(): Live {
         val x = HOUSE_X
         val y = houseY - 47f * 1.2f
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        // A small gradient instead of a blur, which would cost too much in every frame.
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(x, y, 12f, intArrayOf(Color.WHITE, Color.WHITE, alpha(Color.WHITE, 0f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        }
         return Live { canvas, t ->
-            glow.color = alpha(Color.WHITE, 0.8f * (0.675f + 0.325f * kotlin.math.cos(2 * PI.toFloat() * (t + 3f) / 7f)))
-            canvas.drawCircle(x, y, 8.4f, glow)
+            glow.alpha = (255 * 0.8f * (0.675f + 0.325f * kotlin.math.cos(2 * PI.toFloat() * (t + 3f) / 7f))).toInt()
+            canvas.drawCircle(x, y, 12f, glow)
         }
     }
 
