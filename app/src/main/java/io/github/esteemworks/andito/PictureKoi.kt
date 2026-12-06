@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -18,15 +20,25 @@ import kotlin.math.sin
 
 /**
  * Koi: a pond seen from above. The deep tone of the world lies in the middle, sheets of lighter
- * shallow water lie over it towards the shore, each with its shadow in the deep. Four koi swim
+ * shallow water lie over it towards the shore, each with its shadow in the deep. Six koi swim
  * slow circles under nine lily pads, two of which carry a lotus.
+ *
+ * Paper with depth (06.12.2026, artboard KoiPaper): depth under water comes from the water
+ * itself. The shore falls in steps, three ledges on the left, each a tone deeper and softer the
+ * lower it lies, its shadow closer under it. The koi swim at depths: the deeper one swims, the
+ * smaller and paler it is under the water over it, the softer, and the closer and tighter its
+ * shadow lies under it. Two small pale koi swim far down in the deep, the uppermost one just under
+ * the surface is sharp. A haze lies over the deep water, the light of the hour is mirrored on the
+ * surface, the pads lie highest and throw the longest shadows, and towards the shelf the water calms.
  *
  * What moves: each fish turns around the middle of its circle and beats its tail. The lily pads
  * lie in three groups that rock a little on the water. Two rings grow from a point on the
  * surface and fade. In the dark, fireflies glow over the water. Nothing pulses.
  *
- * Drawn first in Claude Design. There the fine still rings on the surface lie over the fish; here
- * they are part of the ground, under them, so that the water costs one bitmap.
+ * Drawn first in Claude Design (artboards Koi, KoiPaper). There the fine still rings on the
+ * surface, the second breath of haze and the mirrored light lie over the fish; here they are part
+ * of the ground, under them, so that the water costs one bitmap. The calm lies on the water and
+ * the pads, not on the koi that swim through it.
  */
 object Koi : Picture("koi", "Koi") {
 
@@ -53,6 +65,46 @@ object Koi : Picture("koi", "Koi") {
     private val ink get() = mix(Look.wall3, Color.BLACK, if (Look.light) 0.42f else 0.30f)
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+    /**
+     * What [draw] paints, soft at its outline: drawn sharp on a layer of its own, then cut by
+     * [mask], the outline filled [softness] soft. Far planes of the artboard are soft as a whole;
+     * a blur of whole planes in pixels took the TV seconds, so here the outline alone is soft, which
+     * is what the eye reads, and the platform does it at once.
+     */
+    private fun softEdged(canvas: Canvas, bounds: RectF, softness: Float, mask: (Canvas, Paint) -> Unit, draw: () -> Unit) {
+        if (softness <= 0f) return draw()
+        canvas.saveLayer(bounds, null)
+        draw()
+        canvas.saveLayer(bounds, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask(canvas, Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }, softness))
+        canvas.restore()
+        canvas.restore()
+    }
+
+    /** How strongly the light of the hour is mirrored on the surface. */
+    private val glare
+        get() = when (Look.phase) {
+            Phase.MORNING -> 0.8f
+            Phase.DAY -> 0.7f
+            Phase.EVENING -> 0.6f
+            Phase.NIGHT -> 0.35f
+        }
+
+    /** The haze over the deep water, strongest in the middle of the pool. */
+    private fun haze(canvas: Canvas, strength: Float) {
+        val far = tone(0.2f)
+        val p = paint()
+        p.shader = RadialGradient(1330f, 560f, 980f, intArrayOf(alpha(far, strength), alpha(far, strength * 0.55f), alpha(far, 0f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+    }
+
+    /** Towards the shelf the water calms into its light tone. */
+    private fun calm(canvas: Canvas, paint: Paint = paint()) {
+        val far = tone(0.2f)
+        paint.shader = LinearGradient(0f, 770f, 0f, 1080f, intArrayOf(alpha(far, 0f), alpha(far, 0.3f), alpha(far, 0.5f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-100f, 770f, 2020f, 1180f, paint)
+    }
 
     private fun stroke(width: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -94,21 +146,34 @@ object Koi : Picture("koi", "Koi") {
 
     // ----- the ground: the pool, the shallows, the still rings -----
 
-    /** A sheet of shallow water: its shore through these points, how it closes, its gradient, how deep at either end, whether it faces the light. */
-    private class Shallow(val shore: List<Pair<Float, Float>>, val close: List<Pair<Float, Float>>, val from: Pair<Float, Float>, val to: Pair<Float, Float>, val deep: Pair<Float, Float>, val lit: Boolean)
+    /**
+     * A sheet of shallow water: its shore through these points, how it closes, its gradient, how
+     * deep at either end, whether it faces the light, how soft it is, where its shadow falls and
+     * how strongly its shore catches the light.
+     */
+    private class Shallow(
+        val shore: List<Pair<Float, Float>>, val close: List<Pair<Float, Float>>, val from: Pair<Float, Float>, val to: Pair<Float, Float>,
+        val deep: Pair<Float, Float>, val lit: Boolean, val soft: Float, val shadow: Pair<Float, Float>, val line: Float = 1f,
+    )
 
+    // The shore falls in steps: the lowest ledge reaches farthest into the pool and is the deepest
+    // tone, the step on it lighter, the shallows in the corner lightest.
     private val shallows = listOf(
         Shallow(
+            listOf(1370f to -60f, 1270f to 130f, 1130f to 320f, 1050f to 500f, 900f to 650f, 660f to 760f, 430f to 860f, 270f to 1000f, 200f to 1140f),
+            listOf(-60f to 1140f, -60f to -60f), 0f to 0f, 1100f to 900f, 0.26f to 0.5f, false, 1.8f, 12f to 16f, 0.6f,
+        ),
+        Shallow(
             listOf(1250f to -60f, 1150f to 120f, 1010f to 300f, 930f to 470f, 790f to 600f, 560f to 690f, 330f to 790f, 170f to 950f, 90f to 1140f),
-            listOf(-60f to 1140f, -60f to -60f), 0f to 0f, 1000f to 800f, 0.10f to 0.36f, false,
+            listOf(-60f to 1140f, -60f to -60f), 0f to 0f, 1000f to 800f, 0.10f to 0.36f, false, 1.3f, 18f to 24f,
         ),
         Shallow(
             listOf(900f to -60f, 830f to 90f, 770f to 260f, 650f to 400f, 470f to 480f, 260f to 540f, 90f to 640f, -60f to 700f),
-            listOf(-60f to -60f), 0f to 0f, 760f to 520f, 0f to 0.12f, false,
+            listOf(-60f to -60f), 0f to 0f, 760f to 520f, 0f to 0.12f, false, 0.9f, 22f to 30f,
         ),
         Shallow(
             listOf(1980f to 500f, 1860f to 560f, 1760f to 690f, 1640f to 790f, 1480f to 860f, 1380f to 980f, 1340f to 1140f),
-            listOf(1980f to 1140f), 1900f to 1080f, 1480f to 640f, 0.2f to 0.42f, true,
+            listOf(1980f to 1140f), 1900f to 1080f, 1480f to 640f, 0.2f to 0.42f, true, 1.3f, 18f to 24f,
         ),
     )
 
@@ -134,7 +199,8 @@ object Koi : Picture("koi", "Koi") {
         p.shader = RadialGradient(1330f, 560f, 1150f, intArrayOf(tone(1f), tone(0.62f), tone(0.2f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
 
-        // The shallows, each casting its shadow into the deep and catching the light along its shore.
+        // The shallows, each casting its shadow into the deep and catching the light along its
+        // shore. The lower a step lies, the softer it is: each one shape, soft at its outline.
         for (s in shallows) {
             val shore = Path()
             smooth(s.shore, shore)
@@ -142,12 +208,23 @@ object Koi : Picture("koi", "Koi") {
                 for ((x, y) in s.close) lineTo(x, y)
                 close()
             }
-            Wallpaper.shadow(canvas, sheet, 18f, 24f, 18f, Look.wallShadow * 0.9f)
-            p.shader = LinearGradient(s.from.first, s.from.second, s.to.first, s.to.second, tone(s.deep.first), tone(s.deep.second), Shader.TileMode.CLAMP)
-            canvas.drawPath(sheet, p)
-            val line = if (s.lit) (if (Look.light) 0.6f else 0.28f) else (if (Look.light) 0.35f else 0.12f)
-            canvas.drawPath(shore, stroke(2.5f, alpha(sun, line)))
+            Wallpaper.shadow(canvas, sheet, s.shadow.first, s.shadow.second, 18f, Look.wallShadow * 0.9f)
+            val fill = Depth.soft(paint(), s.soft)
+            fill.shader = LinearGradient(s.from.first, s.from.second, s.to.first, s.to.second, tone(s.deep.first), tone(s.deep.second), Shader.TileMode.CLAMP)
+            canvas.drawPath(sheet, fill)
+            val line = if (s.lit) (if (Look.light) 0.6f else 0.28f) else (if (Look.light) 0.35f else 0.12f) * s.line
+            canvas.drawPath(shore, Depth.soft(stroke(2.5f, alpha(sun, line)), s.soft))
         }
+        p.shader = null
+        // Haze over the deep water, and a second breath of it that the design lays over the koi.
+        haze(canvas, 0.14f + 0.07f)
+        // The light of the hour mirrored on the surface.
+        p.shader = RadialGradient(
+            1420f, 170f, 380f,
+            intArrayOf(alpha(sun, glare * 0.95f), alpha(sun, glare * 0.55f), alpha(sun, glare * 0.12f), alpha(sun, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
         // Fine still rings on the surface, each fainter than the one inside it.
@@ -161,6 +238,7 @@ object Koi : Picture("koi", "Koi") {
                 canvas.drawCircle(x, y, r, ring)
             }
         }
+        calm(canvas)
     }
 
     // ----- the koi -----
@@ -168,12 +246,20 @@ object Koi : Picture("koi", "Koi") {
     /**
      * One koi: the middle of its circle and how far out it swims, where on the circle it starts
      * (degrees), which way round it swims, its size, which patches it wears, the seconds of one
-     * round and of one beat of the tail.
+     * round and of one beat of the tail. [z] is how high it swims, from the floor of the deep (0)
+     * to just under the surface (1); [colors] which fish's colors it wears.
      */
     private class Fish(
         val cx: Float, val cy: Float, val radius: Float, val start: Float, val way: Int, val size: Float,
-        val patches: Int, val seconds: Float, val beat: Float,
+        val patches: Int, val seconds: Float, val beat: Float, val z: Float, val colors: Int,
     ) {
+        /** The deeper it swims, the closer its shadow lies under it. */
+        val shadowX = Math.round(5 + 13 * z).toFloat()
+        val shadowY = Math.round(7 + 17 * z).toFloat()
+
+        /** The deepest are a breath soft, those between a little, the uppermost sharp. */
+        val soft = if (z < 0.3f) 1.4f else if (z < 0.9f) 0.7f else 0f
+
         val x = cx + radius * cos(start * D)
         val y = cy + radius * sin(start * D)
         val heading = start + 90f * way
@@ -194,10 +280,13 @@ object Koi : Picture("koi", "Koi") {
     }
 
     private val fishes = listOf(
-        Fish(1240f, 560f, 330f, -115f, 1, 1.10f, 0, 72f, 2.6f),
-        Fish(1560f, 430f, 250f, -160f, -1, 0.96f, 1, 58f, 2.2f),
-        Fish(820f, 770f, 300f, -70f, 1, 0.90f, 2, 86f, 3.0f),
-        Fish(1700f, 930f, 400f, -135f, -1, 0.86f, 1, 66f, 2.4f),
+        Fish(1240f, 560f, 330f, -115f, 1, 1.10f, 0, 72f, 2.6f, 1f, 0),
+        Fish(1560f, 430f, 250f, -160f, -1, 0.96f, 1, 58f, 2.2f, 0.62f, 1),
+        Fish(820f, 770f, 300f, -70f, 1, 0.90f, 2, 86f, 3.0f, 0.8f, 2),
+        Fish(1700f, 930f, 400f, -135f, -1, 0.86f, 1, 66f, 2.4f, 0.5f, 3),
+        // Two small koi far down in the deep: pale with the water over them, their shadows right under them.
+        Fish(1330f, 400f, 200f, 150f, 1, 0.6f, 2, 94f, 3.4f, 0.12f, 0),
+        Fish(1050f, 560f, 250f, 20f, -1, 0.54f, 0, 110f, 3.8f, 0f, 3),
     )
 
     private val BODY = svg("M 150 0 C 150 -20 118 -37 78 -37 C 30 -37 -30 -22 -72 -9 L -72 9 C -30 22 30 37 78 37 C 118 37 150 20 150 0 Z")
@@ -230,8 +319,18 @@ object Koi : Picture("koi", "Koi") {
         ),
     ).map { set -> set.map { svg(it) } }
 
-    /** The colors of each fish: head end and tail end of its body, and its patches. */
-    private fun palette(i: Int): Triple<Int, Int, Int> {
+    /**
+     * The colors of a fish: head end and tail end of its body, and its patches, each veiled by the
+     * water over it: the deeper it swims, the more of the water's tone.
+     */
+    private fun palette(fish: Fish): Triple<Int, Int, Int> {
+        val (head, end, patch) = colorsOf(fish.colors)
+        return Triple(veil(fish, head), veil(fish, end), veil(fish, patch))
+    }
+
+    private fun veil(fish: Fish, color: Int) = mix(color, tone(0.55f), 1 - (1 - fish.z) * (if (Look.light) 0.44f else 0.5f))
+
+    private fun colorsOf(i: Int): Triple<Int, Int, Int> {
         val l = Look.light
         val w1 = Look.wall1
         val w2 = Look.wall2
@@ -249,16 +348,25 @@ object Koi : Picture("koi", "Koi") {
     private fun fishBody(canvas: Canvas, i: Int) {
         val fish = fishes[i]
         val pose = fish.pose()
-        val (head, end, patch) = palette(i)
-        val paper = paper
+        val (head, end, patch) = palette(fish)
+        val paper = veil(fish, paper)
         val fin = alpha(mix(end, paper, 0.6f), 0.88f)
 
-        // The shadow is the whole fish with its tail at rest, dark and blurred on the bottom of the pool.
+        // The shadow is the whole fish with its tail at rest, dark and blurred on the bottom of
+        // the pool: the deeper the fish, the closer, tighter and darker.
         val shade = Path(TAIL)
         for (part in SIDE_FINS + BODY) shade.op(part, Path.Op.UNION)
         shade.transform(pose)
-        Wallpaper.shadow(canvas, shade, 14f, 18f, 8f, Look.wallShadow * 1.3f)
+        Wallpaper.shadow(canvas, shade, fish.shadowX, fish.shadowY, if (fish.z < 0.3f) 5f else 10f, Look.wallShadow * (1.45f - 0.5f * fish.z))
+        val bounds = RectF()
+        shade.computeBounds(bounds, true)
+        bounds.inset(-4f, -4f)
+        val outline = Path()
+        for (part in SIDE_FINS + BACK_FINS + BODY) outline.addPath(part, pose)
+        softEdged(canvas, bounds, fish.soft, { c, p -> c.drawPath(outline, p) }) { fishItself(canvas, fish, pose, head, end, patch, paper, fin) }
+    }
 
+    private fun fishItself(canvas: Canvas, fish: Fish, pose: Matrix, head: Int, end: Int, patch: Int, paper: Int, fin: Int) {
         canvas.save()
         canvas.concat(pose)
         val p = paint()
@@ -283,21 +391,28 @@ object Koi : Picture("koi", "Koi") {
 
     private fun fishTail(canvas: Canvas, i: Int) {
         val fish = fishes[i]
-        val (_, end, _) = palette(i)
-        canvas.save()
-        canvas.concat(fish.pose())
-        val p = paint()
-        p.color = alpha(mix(end, paper, 0.6f), 0.88f)
-        canvas.drawPath(TAIL, p)
-        canvas.drawPath(RAYS, stroke(1.6f, alpha(end, 0.45f)))
-        canvas.restore()
+        val (_, end, _) = palette(fish)
+        val pose = fish.pose()
+        val outline = Path(TAIL).apply { transform(pose) }
+        val bounds = RectF()
+        outline.computeBounds(bounds, true)
+        bounds.inset(-4f, -4f)
+        softEdged(canvas, bounds, fish.soft, { c, p -> c.drawPath(outline, p) }) {
+            canvas.save()
+            canvas.concat(pose)
+            val p = paint()
+            p.color = alpha(mix(end, veil(fish, paper), 0.6f), 0.88f)
+            canvas.drawPath(TAIL, p)
+            canvas.drawPath(RAYS, stroke(1.6f, alpha(end, 0.45f)))
+            canvas.restore()
+        }
     }
 
     /** The place a part of the fish covers at rest, from a box in the fish's own measure, with its shadow and room for the blur. */
     private fun place(fish: Fish, box: RectF, shadow: Boolean): RectF {
         val at = RectF()
         fish.pose().mapRect(at, box)
-        if (shadow) at.union(RectF(at.left + 14f, at.top + 18f, at.right + 14f, at.bottom + 18f))
+        if (shadow) at.union(RectF(at.left + fish.shadowX, at.top + fish.shadowY, at.right + fish.shadowX, at.bottom + fish.shadowY))
         at.inset(if (shadow) -20f else -3f, if (shadow) -20f else -3f)
         return at
     }
@@ -347,9 +462,9 @@ object Koi : Picture("koi", "Koi") {
         else (if (l) mix(w2, w3, 0.62f) else w2) to (if (l) mix(w3, Color.BLACK, 0.80f) else mix(w3, w2, 0.72f))
         val (x, y, r) = Triple(pad.x, pad.y, pad.r)
 
-        // A pad lies on the surface, so its shadow falls further than that of a fish.
+        // A pad lies on the surface, highest of all, so its shadow falls further than that of any fish.
         val rim = disc(x, y, r, pad.phi, 9f, r * 0.12f)
-        Wallpaper.shadow(canvas, rim, 24f, 30f, 10f, Look.wallShadow * 1.5f)
+        Wallpaper.shadow(canvas, rim, 30f, 38f, 14f, Look.wallShadow * 1.5f)
         val p = paint()
         p.color = mix(w3, Color.BLACK, if (l) 0.70f else 0.58f)
         canvas.drawPath(rim, p)
@@ -372,7 +487,7 @@ object Koi : Picture("koi", "Koi") {
         canvas.drawPath(veins, stroke(1.6f, alpha(mix(pa0, paper, 0.5f), 0.5f)))
         // Light on the rim turned towards the upper left.
         val arc = Path().apply { arcTo(RectF(x - r + 2.5f, y - r + 2.5f, x + r - 2.5f, y + r - 2.5f), 200f, 80f, true) }
-        canvas.drawPath(arc, stroke(2.5f, alpha(sun, if (l) 0.6f else if (night) 0.22f else 0.32f)))
+        canvas.drawPath(arc, stroke(2.5f, alpha(sun, if (l) 0.6f else if (night) 0.3f else 0.4f)))
 
         if (pad.lotus > 0f) {
             val fx = x - r * 0.12f
@@ -410,7 +525,9 @@ object Koi : Picture("koi", "Koi") {
 
     override fun pieces(): List<Piece> {
         val out = ArrayList<Piece>()
-        fishes.forEachIndexed { i, fish ->
+        // From the deepest koi up to the one just under the surface.
+        for (i in fishes.indices.sortedBy { fishes[it].z }) {
+            val fish = fishes[i]
             // The body with its shadow first, then the tail over that shadow, as the design has them.
             out.add(Sheet(place(fish, RectF(-152f, -78f, 150f, 78f), true), move = { t, m -> m.setRotate(fish.turned(t), fish.cx, fish.cy) }) { fishBody(it, i) })
             out.add(
@@ -429,7 +546,7 @@ object Koi : Picture("koi", "Koi") {
             for (i in cluster.members) {
                 val pad = pads[i]
                 middle.union(pad.x - pad.r, pad.y - pad.r, pad.x + pad.r, pad.y + pad.r)
-                at.union(pad.x - pad.r - 4f, pad.y - pad.r - 4f, pad.x + pad.r + 24f + 26f, pad.y + pad.r + 30f + 26f)
+                at.union(pad.x - pad.r - 4f, pad.y - pad.r - 4f, pad.x + pad.r + 30f + 28f, pad.y + pad.r + 38f + 28f)
             }
             val px = middle.centerX()
             val py = middle.centerY()
@@ -437,7 +554,13 @@ object Koi : Picture("koi", "Koi") {
                 Sheet(at, move = { t, m ->
                     m.setRotate(Scene.swing(t, cluster.seconds, cluster.turn), px, py)
                     m.postTranslate(Scene.swing(t, cluster.seconds, cluster.dx), Scene.swing(t, cluster.seconds, cluster.dy))
-                }) { canvas -> for (i in cluster.members) pad(canvas, pads[i]) },
+                }) { canvas ->
+                    // The pads on a layer of their own, so the calm towards the shelf lies only on them and their shadows.
+                    canvas.saveLayer(at, null)
+                    for (i in cluster.members) pad(canvas, pads[i])
+                    if (at.bottom > 770f) calm(canvas, paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) })
+                    canvas.restore()
+                },
             )
         }
         if (!Look.light) out.add(fireflies())
