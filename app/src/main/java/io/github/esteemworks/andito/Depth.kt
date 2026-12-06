@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import java.nio.IntBuffer
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -110,94 +112,101 @@ object Depth {
 
     /**
      * Blurs [bitmap] in place, [sigma] screen pixels soft, with what lies past its edges clear.
-     * Three box blurs one after the other come close to a Gaussian, and each costs the same for
-     * any width. The colors are weighted by how much of them is there, so a clear edge does not
-     * turn dark. Works a line at a time, so it needs no second copy of a large sheet.
+     * Paid while a picture is drawn, for whole planes of the screen at once, so it must be quick:
+     * at first it took the Chromecast seconds for a picture (06.12.2026). The blur works on the
+     * bitmap's own premultiplied pixels, two colors at once in one number, so a clear edge does
+     * not turn dark and nothing has to be converted. From 1.5 on it is done on a copy at half the
+     * size, a quarter of the work, and the copy is laid back with smoothing: half the size and
+     * back blurs by itself, and only the rest of the softness is added, so the look stays the same.
      */
     fun soften(bitmap: Bitmap, sigma: Float) {
         if (sigma < 0.3f) return
-        val radii = boxes(sigma).filter { it > 0 }
-        if (radii.isEmpty()) return
+        if (sigma < 1.5f) return gauss(bitmap, sigma)
+        val w = (bitmap.width + 1) / 2
+        val h = (bitmap.height + 1) / 2
+        val small = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+        Canvas(small).apply { scale(0.5f, 0.5f) }.drawBitmap(bitmap, 0f, 0f, smooth)
+        // Halving averages two by two, smoothing it back up spreads over two: together about
+        // 0.96 of softness, in the screen's pixels. What is left is blurred at half the size.
+        gauss(small, sqrt((sigma * sigma - HALVED).coerceAtLeast(0f)) / 2)
+        bitmap.eraseColor(Color.TRANSPARENT)
+        Canvas(bitmap).apply { scale(2f, 2f) }.drawBitmap(small, 0f, 0f, smooth)
+        small.recycle()
+    }
+
+    /** The variance halving a picture and smoothing it back to its size adds: a 2 by 2 box, (4 - 1) / 12, and a tent of 2, 4 / 6. */
+    private const val HALVED = 0.25f + 0.667f
+
+    /**
+     * A Gaussian blur of [sigma] pixels over [bitmap], along the rows and then along the columns.
+     * Each pixel holds four channels of 8 bits; masked to two of them, 16 bits each, all four are
+     * weighted with two multiplications. The weights add up to 256, so no channel spills into the
+     * next. The columns are done a row at a time, which reads memory in order; the rows above are
+     * overwritten by then, so as many of them as the blur reaches are kept as they were.
+     */
+    private fun gauss(bitmap: Bitmap, sigma: Float) {
+        val weights = weights(sigma) ?: return
+        val r = weights.size / 2
         val w = bitmap.width
         val h = bitmap.height
-        val line = Line(maxOf(w, h))
+        val stride = bitmap.rowBytes / 4
+        val px = IntArray(stride * h)
+        bitmap.copyPixelsToBuffer(IntBuffer.wrap(px))
+        val line = IntArray(w)
         for (y in 0 until h) {
-            bitmap.getPixels(line.pixels, 0, w, 0, y, w, 1)
-            line.blur(w, radii)
-            bitmap.setPixels(line.pixels, 0, w, 0, y, w, 1)
-        }
-        for (x in 0 until w) {
-            bitmap.getPixels(line.pixels, 0, 1, x, 0, 1, h)
-            line.blur(h, radii)
-            bitmap.setPixels(line.pixels, 0, 1, x, 0, 1, h)
-        }
-    }
-
-    /** The radii of three box blurs that together come closest to a Gaussian of [sigma] (after Kutskir). */
-    private fun boxes(sigma: Float): IntArray {
-        val ideal = sqrt(4 * sigma * sigma + 1)
-        var lower = ideal.toInt()
-        if (lower % 2 == 0) lower--
-        val upper = lower + 2
-        val m = ((12 * sigma * sigma - 3 * lower * lower - 12 * lower - 9) / (-4f * lower - 4)).roundToInt()
-        return IntArray(3) { if (it < m) (lower - 1) / 2 else (upper - 1) / 2 }
-    }
-
-    /** One row or column of pixels with room to blur it, kept for all lines of a bitmap. */
-    private class Line(size: Int) {
-        val pixels = IntArray(size)
-        private val a = IntArray(size)
-        private val r = IntArray(size)
-        private val g = IntArray(size)
-        private val b = IntArray(size)
-        private val spare = IntArray(size)
-
-        fun blur(n: Int, radii: List<Int>) {
-            // Weighted by alpha, all four on one scale: alpha * 255 and color * alpha.
-            var any = false
-            for (i in 0 until n) {
-                val c = pixels[i]
-                val there = c ushr 24
-                if (there != 0) any = true
-                a[i] = there * 255
-                r[i] = Color.red(c) * there
-                g[i] = Color.green(c) * there
-                b[i] = Color.blue(c) * there
+            val o = y * stride
+            System.arraycopy(px, o, line, 0, w)
+            for (x in 0 until w) {
+                var rb = ROUND
+                var ag = ROUND
+                for (i in maxOf(0, x - r)..minOf(w - 1, x + r)) {
+                    val c = line[i]
+                    val q = weights[i - x + r]
+                    rb += (c and LANES) * q
+                    ag += (c ushr 8 and LANES) * q
+                }
+                px[o + x] = (rb ushr 8 and LANES) or (ag and LANES.inv())
             }
-            if (!any) return
-            for (radius in radii) {
-                box(a, n, radius)
-                box(r, n, radius)
-                box(g, n, radius)
-                box(b, n, radius)
-            }
-            for (i in 0 until n) {
-                val there = a[i]
-                pixels[i] = if (there < 255) 0 else {
-                    Color.argb(
-                        (there / 255).coerceAtMost(255),
-                        (255 * r[i] / there).coerceAtMost(255),
-                        (255 * g[i] / there).coerceAtMost(255),
-                        (255 * b[i] / there).coerceAtMost(255),
-                    )
+        }
+        val kept = Array(r + 1) { IntArray(w) }
+        val rb = IntArray(w)
+        val ag = IntArray(w)
+        for (y in 0 until h) {
+            System.arraycopy(px, y * stride, kept[y % (r + 1)], 0, w)
+            rb.fill(ROUND)
+            ag.fill(ROUND)
+            for (j in maxOf(0, y - r)..minOf(h - 1, y + r)) {
+                val q = weights[j - y + r]
+                val from = if (j <= y) kept[j % (r + 1)] else px
+                val o = if (j <= y) 0 else j * stride
+                for (x in 0 until w) {
+                    val c = from[o + x]
+                    rb[x] += (c and LANES) * q
+                    ag[x] += (c ushr 8 and LANES) * q
                 }
             }
+            val o = y * stride
+            for (x in 0 until w) px[o + x] = (rb[x] ushr 8 and LANES) or (ag[x] and LANES.inv())
         }
+        bitmap.copyPixelsFromBuffer(IntBuffer.wrap(px))
+    }
 
-        /** A box blur of [radius] along [v], with a running sum: past both ends lies nothing. */
-        private fun box(v: IntArray, n: Int, radius: Int) {
-            val width = 2 * radius + 1
-            var sum = 0
-            for (i in 0 until minOf(radius, n)) sum += v[i]
-            for (i in 0 until n) {
-                val incoming = i + radius
-                if (incoming < n) sum += v[incoming]
-                val outgoing = i - radius - 1
-                if (outgoing >= 0) sum -= v[outgoing]
-                spare[i] = (sum + width / 2) / width
-            }
-            System.arraycopy(spare, 0, v, 0, n)
-        }
+    /** Two channels of a pixel, each with 8 bits of room above it. */
+    private const val LANES = 0x00FF00FF
+
+    /** Half of 256 in both lanes, so the weighted sums round instead of cutting off. */
+    private const val ROUND = 0x00800080
+
+    /** The weights of a Gaussian of [sigma], out of 256, as far out as they still count; null where it would change nothing. */
+    private fun weights(sigma: Float): IntArray? {
+        val reach = ceil(3 * sigma).toInt()
+        val bell = FloatArray(reach + 1) { exp(-it * it / (2 * sigma * sigma)) }
+        val all = bell[0] + 2 * (1..reach).sumOf { bell[it].toDouble() }.toFloat()
+        val tail = (1..reach).map { (256 * bell[it] / all).roundToInt() }.takeWhile { it > 0 }
+        if (tail.isEmpty()) return null
+        val middle = 256 - 2 * tail.sum()
+        return (tail.reversed() + middle + tail).toIntArray()
     }
 
     /**
