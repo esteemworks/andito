@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlin.math.PI
@@ -21,6 +24,15 @@ import kotlin.math.sin
  * and a line of light on its upper edge. Between the ribbons float five small discs of paper,
  * each folded once across.
  *
+ * Paper with depth (06.12.2026, artboard FlowPaper): the farther a ribbon, the paler, thinner and
+ * plainer it is. The ribbons lie farther apart towards the eye, so the shadow each throws on the
+ * one behind grows from ribbon to ribbon, longer and wider. The discs shrink with distance: small
+ * between the far ribbons, with short soft shadows, the largest before the nearest ribbon, high
+ * above it. Blur only adds a breath: 2 on the farthest ribbon, 1.1 on the other far one, 0.5 on
+ * the first wide one and 0.8 on the small discs; the two nearest ribbons are sharp. A light glows
+ * high in the middle, bands of the air of the hour lie at the foot of the far ribbons, and towards
+ * the shelf the picture calms down.
+ *
  * The two far ribbons stand still. The three wide ones drift against each other, a few pixels
  * to and fro and up and down, each in its own time. Every disc goes round a small loop of its
  * own, and two of them turn a little while they do.
@@ -31,19 +43,22 @@ object Flow : Picture("flow", "Flow") {
     private const val STEPS = 80
 
     // The design gives its blurs as a spread, Android wants a radius, about 1.7 times as much.
-    private const val WIDE_BLUR = 70f
     private const val CLOSE_BLUR = 16.5f
 
     /**
      * A ribbon is two edges, the upper and the lower, each a run of curves from left to right.
      * A curve is eight numbers: start, two points that pull it, end. [fold] says how far across
      * the ribbon the folded strip reaches, [lines] where the fine lines run, both from 0 at the
-     * upper edge to 1 at the lower. A [far] ribbon lies close to the ground and casts less shadow.
+     * upper edge to 1 at the lower. A [far] ribbon lies close to the ground and casts a fainter
+     * shadow. Its wide shadow lies [down] below it and is [blur] soft, its close one [upward] above;
+     * the ribbon itself is [soft] (see [Depth]). Before it lies a band of air at [band], [mist] strong.
      */
     private class Ribbon(
         val up: List<FloatArray>, val low: List<FloatArray>,
         val colors: IntArray, val stops: FloatArray,
         val fold: Float, val lines: FloatArray, val far: Boolean,
+        val down: Float, val upward: Float, val blur: Float, val soft: Float,
+        val band: Float = 0f, val mist: Float = 0f,
     )
 
     private fun curve(vararg points: Float) = points
@@ -56,33 +71,33 @@ object Flow : Picture("flow", "Flow") {
             Ribbon(
                 listOf(curve(180f, 640f, 480f, 560f, 700f, 470f, 800f, 330f), curve(800f, 330f, 880f, 218f, 930f, 80f, 950f, -80f)),
                 listOf(curve(240f, 720f, 520f, 640f, 760f, 540f, 870f, 385f), curve(870f, 385f, 960f, 258f, 1010f, 110f, 1040f, -80f)),
-                pale(if (Look.light) 0.40f else 0.32f, Look.wall2, Look.wall3, Look.wall2, Look.wall1), floatArrayOf(0.1f, 0.25f, 0.4f, 0.55f),
-                0.42f, floatArrayOf(0.74f), true,
+                pale(if (Look.light) 0.34f else 0.28f, Look.wall2, Look.wall3, Look.wall2, Look.wall1), floatArrayOf(0.1f, 0.25f, 0.4f, 0.55f),
+                0.42f, floatArrayOf(0.74f), true, 10f, -5f, 42f, Depth.FAR,
             ),
             // Far behind, gentle: it lies over the steep one where they part and leaves at the top before the bar.
             Ribbon(
                 listOf(curve(-100f, 640f, 300f, 560f, 520f, 420f, 800f, 380f), curve(800f, 380f, 1080f, 340f, 1250f, 230f, 1420f, -80f)),
                 listOf(curve(-100f, 730f, 330f, 640f, 540f, 510f, 830f, 465f), curve(830f, 465f, 1120f, 420f, 1370f, 290f, 1530f, -80f)),
-                pale(if (Look.light) 0.50f else 0.42f, Look.wall3, Look.wall2, Look.wall1, Look.wall4), floatArrayOf(0f, 0.35f, 0.6f, 0.8f),
-                0.40f, floatArrayOf(0.72f), true,
+                pale(if (Look.light) 0.48f else 0.40f, Look.wall3, Look.wall2, Look.wall1, Look.wall4), floatArrayOf(0f, 0.35f, 0.6f, 0.8f),
+                0.40f, floatArrayOf(0.72f), true, 15f, -7f, 42f, 1.1f, 340f, 0.16f,
             ),
             Ribbon(
                 listOf(curve(-100f, 600f, 500f, 380f, 900f, 760f, 1350f, 400f), curve(1350f, 400f, 1800f, 40f, 1900f, 60f, 2100f, 120f)),
                 listOf(curve(-100f, 860f, 300f, 720f, 500f, 900f, 1000f, 800f), curve(1000f, 800f, 1500f, 700f, 1800f, 280f, 2100f, 330f)),
                 intArrayOf(Look.wall3, Look.wall2, Look.wall1, Look.wall4), floatArrayOf(0f, 0.4f, 0.75f, 1f),
-                0.34f, floatArrayOf(0.52f, 0.66f, 0.8f), false,
+                0.34f, floatArrayOf(0.52f, 0.66f, 0.8f), false, 24f, -10f, 70f, 0.5f, 460f, 0.16f,
             ),
             Ribbon(
                 listOf(curve(-100f, 780f, 400f, 540f, 900f, 920f, 1400f, 540f), curve(1400f, 540f, 1900f, 160f, 2000f, 200f, 2100f, 260f)),
                 listOf(curve(-100f, 1060f, 300f, 900f, 500f, 1120f, 1000f, 1020f), curve(1000f, 1020f, 1500f, 920f, 1800f, 440f, 2100f, 580f)),
                 intArrayOf(Look.wall2, Look.wall1, Look.wall4, Look.wall2), floatArrayOf(0f, 0.35f, 0.7f, 1f),
-                0.30f, floatArrayOf(0.48f, 0.62f, 0.76f), false,
+                0.30f, floatArrayOf(0.48f, 0.62f, 0.76f), false, 30f, -12f, 70f, 0f,
             ),
             Ribbon(
                 listOf(curve(500f, 1180f, 900f, 900f, 1300f, 1000f, 1600f, 640f), curve(1600f, 640f, 1900f, 280f, 1950f, 300f, 2100f, 380f)),
                 listOf(curve(1300f, 1180f, 1700f, 1000f, 1900f, 640f, 2100f, 700f)),
                 intArrayOf(Look.wall3, Look.wall2, Look.wall1), floatArrayOf(0f, 0.5f, 1f),
-                0.36f, floatArrayOf(0.54f, 0.68f, 0.82f), false,
+                0.36f, floatArrayOf(0.54f, 0.68f, 0.82f), false, 40f, -15f, 91f, 0f,
             ),
         )
     }
@@ -93,31 +108,84 @@ object Flow : Picture("flow", "Flow") {
     /**
      * A paper disc: where its loop has its middle, how large it is and at which angle it is
      * folded. Then its loop: the seconds of one round, how far into the round it starts, and how
-     * far the loop reaches sideways and up and down. Then, for the two that turn, the same for
-     * the turning, in degrees to either side.
+     * far the loop reaches sideways and up and down. [height] is how high it floats over the
+     * ribbon behind, which sets how far off and how soft its shadow lies. Then, for the two that
+     * turn, the same as for the loop, for the turning, in degrees to either side.
      */
     private class Disc(
         val x: Float, val y: Float, val r: Float, val fold: Float,
-        val seconds: Float, val ahead: Float, val reachX: Float, val reachY: Float,
+        val seconds: Float, val ahead: Float, val reachX: Float, val reachY: Float, val height: Float,
         val turnSeconds: Float = 0f, val turnAhead: Float = 0f, val turnReach: Float = 0f,
+    ) {
+        /** The far discs, between the far ribbons, are a breath soft. */
+        val soft get() = if (height < 0.8f) 0.8f else 0f
+
+        /** How soft the wide shadow is: the design's 6, 10 or 14 as a radius. */
+        val blur get() = if (height < 0.8f) 10f else if (height > 1.2f) 23f else CLOSE_BLUR
+    }
+
+    // Sizes fall with distance: the discs between the far ribbons are small, the one before the nearest ribbon the largest.
+    private val discs = listOf(
+        Disc(1100f, 200f, 21f, 200f, 29f, 0f, 18f, 12f, 0.55f),
+        Disc(1480f, 180f, 13f, 160f, 37f, 11f, -12f, 16f, 0.55f),
+        Disc(900f, 630f, 38f, 190f, 43f, 30f, 14f, 9f, 1f, 61f, 14f, 16f),
+        Disc(1330f, 690f, 30f, 215f, 33f, 9f, -16f, 12f, 1f),
+        Disc(1765f, 565f, 46f, 170f, 47f, 21f, 12f, 15f, 1.4f, 83f, 50f, -20f),
     )
 
-    private val discs = listOf(
-        Disc(1100f, 200f, 30f, 200f, 29f, 0f, 18f, 12f),
-        Disc(1480f, 180f, 17f, 160f, 37f, 11f, -12f, 16f),
-        Disc(900f, 630f, 44f, 190f, 43f, 30f, 14f, 9f, 61f, 14f, 16f),
-        Disc(1330f, 690f, 24f, 215f, 33f, 9f, -16f, 12f),
-        Disc(1765f, 565f, 36f, 170f, 47f, 21f, 12f, 15f, 83f, 50f, -20f),
-    )
+    private val night get() = Look.phase == Phase.NIGHT
+
+    /** The light of the picture, high in the middle. */
+    private val glow get() = mix(Color.WHITE, Look.wall4, if (Look.light) 0.70f else if (night) 0.60f else 0.50f)
+
+    private val glare
+        get() = when (Look.phase) {
+            Phase.MORNING -> 0.55f
+            Phase.DAY -> 0.50f
+            Phase.EVENING -> 0.45f
+            Phase.NIGHT -> 0.30f
+        }
+
+    /** The air of the hour, in the bands at the foot of the far ribbons. */
+    private val mist get() = if (Look.light) mix(Color.WHITE, Look.wall4, 0.60f) else mix(Look.wall4, Look.wallBase, if (night) 0.35f else 0.45f)
 
     override fun ground(canvas: Canvas) {
         canvas.drawColor(Look.wallBase)
         // A breath of the picture's own colors, so the ground is never flat.
         Wallpaper.field(canvas, 0.80f, 0.20f, 1400f, Look.wall2, if (Look.light) 0.20f else 0.16f)
         Wallpaper.field(canvas, 0.05f, 1.0f, 1100f, Look.wall3, if (Look.light) 0.14f else 0.12f)
+        val p = Wallpaper.fill()
+        p.shader = RadialGradient(
+            1300f, 190f, 900f,
+            intArrayOf(alpha(glow, glare * 0.95f), alpha(glow, glare * 0.55f), alpha(glow, glare * 0.12f), alpha(glow, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         // The two far ribbons. In the design they drift by a few pixels as well. Here they stand
         // still: they are pale and far, and the TV has sheets of that size only for what is near.
-        for (it in ribbons()) if (it.far) ribbon(canvas, it)
+        // Each is soft as a whole, with its shadows, as the artboard's group.
+        for (it in ribbons()) {
+            band(canvas, it)
+            if (it.far) Depth.softly(canvas, room(it, 20f, 20f), it.soft) { c -> ribbon(c, it) }
+        }
+        // The calm towards the shelf on the ground; each wide ribbon carries its own share.
+        calm(canvas)
+    }
+
+    /** A band of the air of the hour across the picture, 160 high, before a ribbon. */
+    private fun band(canvas: Canvas, it: Ribbon) {
+        if (it.mist <= 0f) return
+        val c = mist
+        val p = Wallpaper.fill()
+        p.shader = LinearGradient(0f, it.band, 0f, it.band + 160f, intArrayOf(alpha(c, 0f), alpha(c, it.mist), alpha(c, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-40f, it.band, 1960f, it.band + 160f, p)
+    }
+
+    /** Towards the shelf the picture fades a little into its ground and calms down. */
+    private fun calm(canvas: Canvas, paint: Paint = Wallpaper.fill()) {
+        val c = Look.wallBase
+        paint.shader = LinearGradient(0f, 780f, 0f, 1080f, intArrayOf(alpha(c, 0f), alpha(c, 0.32f), alpha(c, 0.6f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, 760f, 2200f, 1300f, paint)
     }
 
     override fun pieces(): List<Piece> {
@@ -131,11 +199,21 @@ object Flow : Picture("flow", "Flow") {
         val after = listOf(paper(mix(Look.wall4, Look.wall1, 0.5f)), paper(Look.wall1), paper(Look.wall4))
         ribbons().filter { !it.far }.forEachIndexed { i, wide ->
             val (seconds, reachX, reachY) = drifts[i]
+            // The band of air before the first wide ribbon lies on the ground, where it stands still.
+            val at = room(wide, abs(reachX), abs(reachY))
             out.add(
                 Sheet(
-                    room(wide, abs(reachX), abs(reachY)),
+                    at,
                     move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reachX), Scene.swing(t, seconds * 1.37f, reachY)) },
-                ) { ribbon(it, wide) },
+                    soft = wide.soft,
+                ) {
+                    // The ribbon and its shadows on a layer of their own, so the calm towards the
+                    // shelf lies only on what the ribbon holds, as much as it holds there.
+                    it.saveLayer(at, null)
+                    ribbon(it, wide)
+                    calm(it, Wallpaper.fill().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) })
+                    it.restore()
+                },
             )
             out.add(disc(discs[i + 2], after[i]))
         }
@@ -190,9 +268,10 @@ object Flow : Picture("flow", "Flow") {
             at.bottom = maxOf(at.bottom, edge[2 * i + 1])
         }
         // The wide shadow falls downwards, so it needs more room below than above.
+        val spread = 3 * (0.58f * it.blur + 0.5f)
         return RectF(
-            maxOf(at.left - 110f, -reachX - 3f), maxOf(at.top - 80f, -reachY - 3f),
-            minOf(at.right + 110f, 1920f + reachX + 3f), minOf(at.bottom + 140f, 1080f + reachY + 3f),
+            maxOf(at.left - spread, -reachX - 3f), maxOf(at.top - maxOf(spread - it.down, 50f), -reachY - 3f),
+            minOf(at.right + spread, 1920f + reachX + 3f), minOf(at.bottom + it.down + spread, 1080f + reachY + 3f),
         )
     }
 
@@ -215,8 +294,9 @@ object Flow : Picture("flow", "Flow") {
 
         // A wide shadow below, which says how far the ribbon stands off, and a close one that
         // shows above its upper edge and draws that edge on the ribbon behind.
-        Wallpaper.shadow(canvas, shape, 0f, if (it.far) 16f else 30f, WIDE_BLUR, Look.wallShadow * (if (it.far) 0.6f else 1.05f))
-        Wallpaper.shadow(canvas, shape, 0f, if (it.far) -7f else -12f, CLOSE_BLUR, Look.wallShadow * (if (it.far) 0.5f else 0.8f))
+        // Both grow from the farthest ribbon to the nearest, which stands highest over what lies behind.
+        Wallpaper.shadow(canvas, shape, 0f, it.down, it.blur, Look.wallShadow * (if (it.far) 0.6f else 1.05f))
+        Wallpaper.shadow(canvas, shape, 0f, it.upward, CLOSE_BLUR, Look.wallShadow * (if (it.far) 0.5f else 0.8f))
         val paint = Wallpaper.fill()
         paint.shader = LinearGradient(0f, 0f, 1920f, 340f, it.colors, it.stops, Shader.TileMode.CLAMP)
         canvas.drawPath(shape, paint)
@@ -286,12 +366,17 @@ object Flow : Picture("flow", "Flow") {
         val turns = it.turnReach != 0f
         val turnQuarter = it.turnSeconds / 4
         // The shadows fall to the lower right, so the sheet has more room there.
+        val spread = 3 * (0.58f * it.blur + 0.5f)
         return Sheet(
-            RectF(it.x - it.r - 22f, it.y - it.r - 12f, it.x + it.r + 38f, it.y + it.r + 48f),
+            RectF(
+                it.x - it.r - maxOf(12f, spread - 8f * it.height), it.y - it.r - maxOf(12f, spread - 18f * it.height),
+                it.x + it.r + 8f * it.height + spread, it.y + it.r + 18f * it.height + spread,
+            ),
             move = { t, m ->
                 if (turns) m.setRotate(Scene.swing(t + it.turnAhead - turnQuarter, it.turnSeconds, it.turnReach), it.x, it.y) else m.reset()
                 m.postTranslate(Scene.swing(t + it.ahead - quarter, it.seconds, it.reachX), Scene.swing(t + it.ahead, it.seconds, it.reachY))
             },
+            soft = it.soft,
         ) { canvas -> disc(canvas, it, color) }
     }
 
@@ -303,14 +388,16 @@ object Flow : Picture("flow", "Flow") {
             into[0] = x + radius * cos(degrees * PI.toFloat() / 180f)
             into[1] = y + radius * sin(degrees * PI.toFloat() / 180f)
         }
-        // It floats well in front of the ribbon: a wide shadow far off, and a close one.
+        // It floats in front of the ribbon: a wide shadow off, and a close one. The higher it
+        // floats, the farther off and softer its shadow.
+        val k = it.height
         val shade = Paint(Paint.ANTI_ALIAS_FLAG)
-        shade.maskFilter = BlurMaskFilter(CLOSE_BLUR, BlurMaskFilter.Blur.NORMAL)
+        shade.maskFilter = BlurMaskFilter(it.blur, BlurMaskFilter.Blur.NORMAL)
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
-        canvas.drawCircle(x + 8f, y + 18f, r, shade)
+        canvas.drawCircle(x + 8f * k, y + 18f * k, r, shade)
         shade.maskFilter = BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL)
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.8f).coerceIn(0f, 1f))
-        canvas.drawCircle(x + 2f, y + 6f, r, shade)
+        canvas.drawCircle(x + 2f * k, y + 6f * k, r, shade)
 
         val paint = Wallpaper.fill()
         paint.color = color
