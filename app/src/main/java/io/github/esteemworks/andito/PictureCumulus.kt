@@ -20,13 +20,23 @@ import kotlin.math.sqrt
  * Cumulus: five banks of cloud of cut paper, one behind the other, under a sun or a moon that is
  * a disc of paper in front of three larger sheets and partly hidden by the second bank. Each
  * bank is a sheet of round bumps with a lit rim, and a lower fold of the same bank in front of
- * it. A hot air balloon of seven paper gores floats between the banks, a second one far away.
+ * it. A hot air balloon of seven paper gores floats between the banks, a second one in the
+ * middle distance and a third far away.
+ *
+ * Paper with depth (06.12.2026, artboard CumulusPaper): depth comes mostly from the air and from
+ * the bumps growing towards the viewer. The blur is mild: the light and the farthest bank 2, the
+ * puffs 1.6, the far balloon 1.5 so that it stays a balloon, the next bank 1.1, the third bank
+ * and the middle balloon 0.6; the near banks and the balloon stay sharp. The far balloons are
+ * veiled by the air, the farther the more. Bands of air part the far banks and lie in front of
+ * the middle balloon. The light rises low on the left in the morning and sets right of the
+ * middle, in a wider glow. Under the shelf the near banks settle into their body tone.
  *
  * What moves: the four nearer banks drift sideways, each by its own measure and the near ones
  * furthest; two groups of loose puffs high up drift against each other; the balloon rises,
- * sinks and sways a little; birds cross the sky by day and stars flicker at night. The sky, the
- * light with its sheets, the far balloon and the farthest bank stand still: the TV can afford
- * about six sheets as wide as the screen, and the farthest bank drifted by eight pixels only.
+ * sinks and sways a little, the middle one drifts slowly; birds cross the sky by day and stars
+ * flicker at night. The sky, the light with its sheets, the far balloon and the farthest bank
+ * stand still: the TV can afford about six sheets as wide as the screen, and the farthest bank
+ * drifted by eight pixels only.
  */
 object Cumulus : Picture("cumulus", "Cumulus") {
 
@@ -34,9 +44,9 @@ object Cumulus : Picture("cumulus", "Cumulus") {
 
     private fun light(): Light {
         val (x, y, r) = when (Look.phase) {
-            Phase.MORNING -> Triple(1040f, 470f, 92f)
+            Phase.MORNING -> Triple(760f, 470f, 92f)
             Phase.DAY -> Triple(1150f, 400f, 70f)
-            Phase.EVENING -> Triple(1100f, 478f, 104f)
+            Phase.EVENING -> Triple(1240f, 478f, 104f)
             Phase.NIGHT -> Triple(1140f, 390f, 58f)
         }
         val warm = mix(Look.wall1, Look.wall4, 0.6f)
@@ -173,6 +183,20 @@ object Cumulus : Picture("cumulus", "Cumulus") {
     /** How far each bank drifts to either side, and in how many seconds. The farthest stands still in the ground. */
     private val drifts = listOf(0f to 0f, -13f to 93f, 19f to 80f, -27f to 68f, 38f to 57f)
 
+    /** How soft each bank is: the three far ones mildly, the near ones sharp. */
+    private val softness = floatArrayOf(Depth.FAR, 1.1f, 0.6f, 0f, 0f)
+
+    /** How strong the band of air is that lies at the foot of the bank before each one. */
+    private val airs = floatArrayOf(0f, 1f, 0.9f)
+
+    /** Where the far balloon and the middle one stand, and how large they are. */
+    private const val FAR_X = 1020f
+    private const val FAR_Y = 400f
+    private const val FAR_SIZE = 0.2f
+    private const val MID_X = 400f
+    private const val MID_Y = 452f
+    private const val MID_SIZE = 0.44f
+
     /** One fold of a bank: circles strung along a ground line that is lifted where the bank piles up. */
     private fun fold(dice: Dice, y0: Float, small: Float, large: Float, piles: List<Pile>, k: Float): Heap {
         val ground = { x: Float -> y0 - piles.fold(0f) { s, l -> s + l.high * k * exp(-((x - l.x) / l.wide) * ((x - l.x) / l.wide)) } }
@@ -252,7 +276,7 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         return Heap(balls) { cy }.outline(cx - s, cx + s).apply { close() }
     }
 
-    /** A group of puffs that drift together: one small sheet. */
+    /** A group of puffs that drift together: one small sheet, 1.6 soft, for they lie far off in the sky. */
     private fun puffs(spots: List<Triple<Float, Float, Float>>, seconds: Float, reach: Float, sun: Light): Sheet {
         val shapes = spots.map { (x, y, s) -> puff(x, y, s) }
         // The highest bump reaches 0.72 of the size above the belly; below it lie the darker underside and the shadow.
@@ -262,7 +286,7 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         )
         val upper = top(0f, sun)
         val under = mix(body(0f), skyAir, 0.6f)
-        return Sheet(at, move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reach), 0f) }) { canvas ->
+        return Sheet(at, move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reach), 0f) }, soft = 1.6f) { canvas ->
             val p = paint()
             for (shape in shapes) {
                 Wallpaper.shadow(canvas, shape, 0f, 9f, 5f, Look.wallShadow * 0.6f)
@@ -319,6 +343,44 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         canvas.drawPath(Path().apply { moveTo(-22f, 128f); lineTo(22f, 128f); lineTo(17f, 140f); lineTo(-17f, 140f); close() }, p)
     }
 
+    /**
+     * The balloon in the middle distance, between the far one and the near one in size and in
+     * haze: a breath of the air lies over its envelope. It drifts slowly to and fro.
+     */
+    private fun middleBalloon(): Sheet = Sheet(
+        RectF(MID_X - 48f, MID_Y - 48f, MID_X + 48f, MID_Y + 86f),
+        move = { t, m -> m.setTranslate(Scene.swing(t, 83f, 11f), Scene.swing(t, 83f, -5.5f)) },
+        soft = 0.6f,
+    ) { canvas ->
+        canvas.save()
+        canvas.translate(MID_X, MID_Y)
+        canvas.scale(MID_SIZE, MID_SIZE)
+        envelopeOf(canvas)
+        val p = paint()
+        canvas.drawPath(Path().apply { moveTo(-16f, 140f); lineTo(-12f, 164f); moveTo(16f, 140f); lineTo(12f, 164f) }, line(3f, ink))
+        p.color = mix(ink, Look.wall2, 0.6f)
+        canvas.drawRoundRect(-14f, 164f, 14f, 186f, 3f, 3f, p)
+        p.color = alpha(skyAir, 0.22f)
+        canvas.drawPath(envelope(), p)
+        canvas.restore()
+    }
+
+    /** A breath of the horizon's own color across the picture, at [top] and 160 high, so two planes part. */
+    private fun air(canvas: Canvas, top: Float, strength: Float) {
+        val c = horizon
+        val p = paint()
+        p.shader = LinearGradient(0f, top, 0f, top + 160f, intArrayOf(alpha(c, 0f), alpha(c, 0.16f * strength), alpha(c, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-200f, top, 2120f, top + 160f, p)
+    }
+
+    /** Towards the bottom, where the shelf lies, the body tone of the nearest bank settles over the picture. */
+    private fun calm(canvas: Canvas) {
+        val c = body(1f)
+        val p = paint()
+        p.shader = LinearGradient(0f, 780f, 0f, 1080f, intArrayOf(alpha(c, 0f), alpha(c, 0.5f), alpha(c, 0.7f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-300f, 780f, 2220f, 1180f, p)
+    }
+
     /** The balloon: it rises and sinks, and sways around the middle of its envelope. */
     private fun balloon(): Sheet = Sheet(
         // The envelope, its shadow 16 right and 20 down with its blur, and the basket below.
@@ -349,16 +411,19 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         val p = paint()
         p.shader = LinearGradient(0f, 0f, 0f, 640f, intArrayOf(Look.wallBase, skyAir, horizon), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+        // A wide glow around the light, bright close to it and long in running out.
         val glare = if (night) 0.16f else if (Look.light) 0.55f else 0.34f
         p.shader = RadialGradient(
-            sun.x, sun.y, sun.r * (if (night) 5f else 7f),
-            intArrayOf(alpha(sun.color, glare), alpha(sun.color, glare * 0.28f), alpha(sun.color, 0f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP,
+            sun.x, sun.y, sun.r * (if (night) 6f else 9f),
+            intArrayOf(alpha(sun.color, glare * 1.7f), alpha(sun.color, glare), alpha(sun.color, glare * 0.22f), alpha(sun.color, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
         // Three sheets behind the disc, each casting its shadow on the one behind it. In the
-        // design they rose and sank by a few pixels; here they stand still, as in Dunes.
+        // design they rose and sank by a few pixels; here they stand still, as in Dunes. Sheets
+        // and disc are as soft as the farthest bank in front of them (06.12.2026).
         val ring = if (Look.light) mix(sun.color, horizon, 0.55f) else mix(sun.color, skyAir, 0.30f)
         val shade = Paint(Paint.ANTI_ALIAS_FLAG)
         fun sheet(radius: Float, shown: Float, dark: Float) {
@@ -366,7 +431,8 @@ object Cumulus : Picture("cumulus", "Cumulus") {
             shade.color = alpha(Color.BLACK, (Look.wallShadow * dark).coerceIn(0f, 1f))
             canvas.drawCircle(sun.x, sun.y + 14f, radius, shade)
             p.color = alpha(ring, shown)
-            canvas.drawCircle(sun.x, sun.y, radius, p)
+            canvas.drawCircle(sun.x, sun.y, radius, Depth.soft(p, Depth.FAR))
+            p.maskFilter = null
         }
         sheet(sun.r * 3.9f, 0.38f, 0.5f)
         sheet(sun.r * 2.7f, 0.5f, 0.55f)
@@ -375,20 +441,30 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         shade.color = alpha(Color.BLACK, (Look.wallShadow * 0.9f).coerceIn(0f, 1f))
         canvas.drawCircle(sun.x, sun.y + 8f, sun.r, shade)
         p.shader = RadialGradient(sun.x - sun.r * 0.25f, sun.y - sun.r * 0.25f, sun.r * 1.3f, sun.color, sun.rim, Shader.TileMode.CLAMP)
-        canvas.drawCircle(sun.x, sun.y, sun.r, p)
+        canvas.drawCircle(sun.x, sun.y, sun.r, Depth.soft(p, Depth.FAR))
+        p.maskFilter = null
         p.shader = null
 
-        // A second balloon, far away. In the design it drifted by a few pixels; so small, it may stand still.
-        canvas.save()
-        canvas.translate(868f, 404f)
-        canvas.scale(0.22f, 0.22f)
-        envelopeOf(canvas)
-        p.color = ink
-        canvas.drawRoundRect(-15f, 160f, 15f, 184f, 3f, 3f, p)
-        canvas.restore()
+        // A balloon far away, veiled by the air. In the design it drifted by a few pixels; so
+        // small, it may stand still.
+        Depth.softly(canvas, RectF(FAR_X - 24f, FAR_Y - 24f, FAR_X + 24f, FAR_Y + 40f), 1.5f) {
+            it.save()
+            it.translate(FAR_X, FAR_Y)
+            it.scale(FAR_SIZE, FAR_SIZE)
+            envelopeOf(it)
+            val q = paint()
+            q.color = ink
+            it.drawRoundRect(-15f, 160f, 15f, 184f, 3f, 3f, q)
+            q.color = alpha(skyAir, 0.45f)
+            it.drawPath(envelope(), q)
+            it.drawRoundRect(-15f, 160f, 15f, 184f, 3f, 3f, q)
+            it.restore()
+        }
 
-        // The farthest bank.
-        bank(canvas, bank(0, sun), sun)
+        // The farthest bank, soft as a whole. Below the base line of the next bank nothing of it is ever seen.
+        val far = bank(0, sun)
+        Depth.softly(canvas, RectF(-20f, far.highest - 30f, 1940f, defs(sun)[1].y + 40f), softness[0]) { bank(it, far, sun) }
+        air(canvas, defs(sun)[0].y - 100f, airs[1])
     }
 
     override fun pieces(): List<Piece> {
@@ -400,19 +476,37 @@ object Cumulus : Picture("cumulus", "Cumulus") {
         out.add(puffs(listOf(Triple(1790f, 236f, 78f)), 87f, -52f, sun))
         val defs = defs(sun)
         for (i in 1..4) {
-            if (i == 3) out.add(balloon())
+            if (i == 3) {
+                out.add(middleBalloon())
+                out.add(balloon())
+            }
             val bank = bank(i, sun)
             val (reach, seconds) = drifts[i]
             // Above the outline lies the shadow, moved up and blurred. Below the base line of the
             // next bank nothing of this one is ever seen; the sheet ends a good way below it, so
-            // that its end stays hidden through glass too.
-            val top = bank.highest - (5f + bank.def.near * 10f) - (if (i < 3) 12f else 24f) - 4f
+            // that its end stays hidden through glass too. The third bank also carries the band
+            // of air at its foot, behind it, and the one in front of it.
+            var top = bank.highest - (5f + bank.def.near * 10f) - (if (i < 3) 12f else 24f) - 4f
+            if (i == 2) top = minOf(top, defs[1].y - 100f)
             val bottom = if (i < 4) defs[i + 1].y + 160f else 1100f
             out.add(
                 Sheet(
                     RectF(-abs(reach) - 8f, top, 1928f + abs(reach), bottom),
                     move = { t, m -> m.setTranslate(Scene.swing(t, seconds, reach), 0f) },
-                ) { bank(it, bank, sun) },
+                    soft = softness[i],
+                ) {
+                    if (i == 2) air(it, defs[1].y - 100f, airs[2])
+                    bank(it, bank, sun)
+                    // The band of air between the far banks and the near ones, over the third bank.
+                    if (i == 2) air(it, 568f, 0.8f)
+                    // Under the shelf the near banks settle into their body tone.
+                    if (i >= 3) {
+                        it.save()
+                        it.clipPath(Path(bank.shape).apply { op(bank.shape2, Path.Op.UNION) })
+                        calm(it)
+                        it.restore()
+                    }
+                },
             )
         }
         // The birds come last: they fly in front of every sheet. As the first piece they flew
@@ -451,7 +545,7 @@ object Cumulus : Picture("cumulus", "Cumulus") {
             val start = times.next() * 6.28f
             val away = sqrt((x - sun.x) * (x - sun.x) + (y - sun.y) * (y - sun.y))
             if (away < sun.r + 2f || y > farBank.heightAt(x) - 2f) continue
-            if (x in 844f..892f && y in 380f..446f) continue
+            if (x in FAR_X - 22f..FAR_X + 22f && y in FAR_Y - 24f..FAR_Y + 40f) continue
             var veil = 1f
             if (away < sun.r * 3.9f) veil *= 0.62f
             if (away < sun.r * 2.7f) veil *= 0.5f
