@@ -19,7 +19,7 @@ which asks GitHub for the newest release and sends nothing about you.
 | The apps on the TV | Favorites and All apps |
 | What apps offer for the home screen (`READ_TV_LISTINGS`) | The rows and Continue watching. Andito reads only, it changes nothing in them |
 | Pictures in a folder named `Andito` (or `TV Home`) | Only if you choose "My pictures" as the background, after Android asked you |
-| What plays, and in which app (notification access) | Only if Now playing is on and you allowed it: title, artist, cover and how far the piece has come, for the chip under the clock, while the home screen shows. No notification is read, one small cover is kept in memory and nothing else, nothing leaves the TV |
+| What plays, and in which app (notification access) | Only if Now playing is on and you allowed it: title, artist, cover and how far the piece has come, for the piece of glass beside the bar, while the home screen shows. No notification is read, one small cover is kept in memory and nothing else, nothing leaves the TV |
 | Which app is in front | The accessibility service, to bring Andito back when the TV's own home screen comes up. Nothing on the screen is read |
 
 ## What stays on the TV

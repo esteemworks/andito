@@ -180,7 +180,7 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
 
     private fun small(source: Bitmap): Bitmap? = try {
         val side = S.px(COVER)
-        roundedBitmap(side, side, S.f(16f)) { canvas ->
+        roundedBitmap(side, side, S.f(14f)) { canvas ->
             // The middle square of the picture, as a cover is shown everywhere.
             val s = minOf(source.width, source.height)
             val from = android.graphics.Rect((source.width - s) / 2, (source.height - s) / 2, (source.width + s) / 2, (source.height + s) / 2)
@@ -194,7 +194,7 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
     companion object {
         private const val TAG = "AnditoNowPlaying"
         const val PAUSED_FOR = 10 * 60_000L
-        const val COVER = 80
+        const val COVER = 64
     }
 }
 

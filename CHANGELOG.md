@@ -5,7 +5,7 @@ release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on 
 
 ## 0.21.0 (2026-12-06)
 
-- Now playing: what plays on the TV, from any app that reports a media session (Spotify, YouTube Music, Plex, Jellyfin and others), shows in a chip of glass under the clock, with cover, title, artist, app and a thin line for how far the piece has come. OK opens the app; holding OK lays Previous, Play or Pause and Next under the chip. The favorite of the app that plays carries a small mark that moves with the music and stands still while it is paused. A paused piece goes after ten minutes
+- Now playing: what plays on the TV, from any app that reports a media session (Spotify, YouTube Music, Plex, Jellyfin and others), shows in a piece of glass left of the bar at the top, with cover, title, artist, app and a thin line for how far the piece has come. Left from the bar or up from the favorites reaches it. OK opens the app; holding OK lays Previous, Play or Pause and Next under it. The favorite of the app that plays carries a small mark that moves with the music and stands still while it is paused. A paused piece goes after ten minutes
 - Now playing needs notification access, once: Settings or About, Setup, open the TV's page for it. It can be switched off in Settings. Andito reads no notification and listens only while the home screen shows
 - About puts every control first and the facts after them, as plain lines on the glass: nothing looks as if the remote could reach it when it cannot. The version is now the subtitle of the update row
 - A settings page opened anew starts at the top. Background used to open on the chosen picture, below its colors; a page that is only a choice still opens on the entry that is chosen

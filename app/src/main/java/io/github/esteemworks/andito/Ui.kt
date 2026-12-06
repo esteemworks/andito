@@ -1262,12 +1262,16 @@ class Rows(context: Context) : LinearLayout(context) {
 class HomeRoot(context: Context) : FrameLayout(context) {
     var modal: View? = null
 
+    /** The one view that left and right may reach from another row: Now playing beside the bar. */
+    var sidewaysFree: View? = null
+
     override fun focusSearch(focused: View?, direction: Int): View? {
         val next = super.focusSearch(focused, direction)
         if (next == null || focused == null) return next
         modal?.let { if (!next.isInside(it)) return focused }
         val sideways = direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT
-        if (sideways && next.parent !== focused.parent) return focused
+        val free = sidewaysFree
+        if (sideways && next.parent !== focused.parent && next !== free && focused !== free) return focused
         return next
     }
 }

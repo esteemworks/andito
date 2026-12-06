@@ -790,7 +790,6 @@ class HomeActivity : Activity() {
         backdrop = SceneView(this).apply { still = drawn }
         home.addView(backdrop, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         buildClock()
-        buildNowChip()
         buildBar()
         buildShelf()
         root.addView(home, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -864,7 +863,6 @@ class HomeActivity : Activity() {
         backdrop.open.add(Rect(shelf.left + shelf.width - 2, top + round, screenW, screenH))
         edges.moved(top)
         showRows()
-        placeNowChip()
         backdrop.invalidate()
         shelf.invalidate()
     }
@@ -1282,7 +1280,18 @@ class HomeActivity : Activity() {
         point(R.drawable.ic_input, 32, getString(R.string.bar_inputs), true) { openInputs(it) }
         point(R.drawable.ic_gear, 34, getString(R.string.settings), false) { openSettings(null, null) }
         bar.addView(line)
-        home.addView(bar, FrameLayout.LayoutParams(WRAP_CONTENT, S.px(88), Gravity.TOP or Gravity.END).apply {
+        // Now playing stands left of the bar, in one row with it: when the bar's words come out, the
+        // row grows to the left and the chip moves along in the same step.
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            // Both throw their shadows past their edges.
+            clipChildren = false
+            clipToPadding = false
+        }
+        buildNowChip(top)
+        top.addView(bar, LinearLayout.LayoutParams(WRAP_CONTENT, S.px(88)))
+        home.addView(top, FrameLayout.LayoutParams(WRAP_CONTENT, S.px(88), Gravity.TOP or Gravity.END).apply {
             rightMargin = S.px(40)
             topMargin = S.px(40)
         })
@@ -1381,16 +1390,17 @@ class HomeActivity : Activity() {
     private var playKey: ImageView? = null
 
     /**
-     * What plays, in a chip of glass under the clock (canvas TV Home Backgrounds, NowPlaying,
-     * 06.12.2026): cover, title, artist, app and a thin line for how far the piece has come. It
-     * stands where nothing else does, so the picture keeps its middle, and only while the shelf
-     * rests: coming up, the shelf covers that place.
+     * What plays, in a piece of glass left of the bar, as high as it (canvas TV Home Backgrounds,
+     * NowPlaying, 06.12.2026): cover, title, artist and app, and a thin line for how far the piece
+     * has come. It first stood under the clock; Leon wanted it up beside the bar: "für mich passt er
+     * eher da oben hin". It lies in one row with the bar (see buildBar) and moves with it when the
+     * bar's words come out.
      */
-    private fun buildNowChip() {
+    private fun buildNowChip(row: LinearLayout) {
         // Like the bar: it draws its glass and its shadow itself once the screen is baked, so nothing
         // clips it to its own outline and the shadow falls on the picture.
-        val chip = GlassPanel(this, blurred, S.f(30f), baked = true)
-        chip.foreground = FocusPlate(S.f(30f)).apply { alpha = 0 }
+        val chip = GlassPanel(this, blurred, S.f(28f), baked = true)
+        chip.foreground = FocusPlate(S.f(28f)).apply { alpha = 0 }
         chip.isFocusable = true
         chip.isClickable = true
         var fade: android.animation.ObjectAnimator? = null
@@ -1401,11 +1411,11 @@ class HomeActivity : Activity() {
             true
         }
         chip.visibility = View.GONE
-        home.addView(chip, FrameLayout.LayoutParams(S.px(600), S.px(116)).apply {
-            leftMargin = S.px(90)
-            topMargin = S.px(400)
-        })
+        // Moved along with the bar, its glass shows what lies behind its new place.
+        chip.addOnLayoutChangeListener { v, l, _, _, _, oldL, _, _, _ -> if (l != oldL) v.invalidate() }
+        row.addView(chip, LinearLayout.LayoutParams(S.px(520), S.px(88)).apply { rightMargin = S.px(16) })
         nowChip = chip
+        root.sidewaysFree = chip
         fillNowChip()
     }
 
@@ -1424,16 +1434,16 @@ class HomeActivity : Activity() {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(S.px(18), 0, S.px(26), 0)
+            setPadding(S.px(12), 0, S.px(24), 0)
         }
         val side = S.px(NowPlaying.COVER)
         line.addView(ImageView(this).apply {
             if (now.cover != null) setImageBitmap(now.cover) else {
                 // No cover: the app's own icon on a quiet plate.
-                background = plate(alpha(Look.TEXT, 0.12f), S.f(16f))
+                background = plate(alpha(Look.TEXT, 0.12f), S.f(14f))
                 appIcon(now.pkg)?.let { setImageDrawable(it) }
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(S.px(12), S.px(12), S.px(12), S.px(12))
+                setPadding(S.px(10), S.px(10), S.px(10), S.px(10))
             }
         }, LinearLayout.LayoutParams(side, side))
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1441,10 +1451,15 @@ class HomeActivity : Activity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = S.px(top) })
-        one(now.title, 30, Look.TEXT, true, 0)
-        now.artist?.let { one(it, 23, Look.TEXT_SOFT, false, 2) }
-        one(if (now.playing) app else getString(R.string.now_playing_paused, app), 20, alpha(Look.TEXT, 0.6f), false, 6)
-        line.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = S.px(20) })
+        one(now.title, 26, Look.TEXT, true, 0)
+        // The artist and the app in one line; paused, the app gives way to the word for it.
+        val second = if (now.playing) listOfNotNull(now.artist, app).joinToString(", ") else getString(R.string.now_playing_paused, now.artist ?: app)
+        one(second, 21, Look.TEXT_SOFT, false, 2)
+        line.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            leftMargin = S.px(16)
+            // Clear of the line below the words.
+            bottomMargin = S.px(4)
+        })
         chip.addView(line, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         if (now.progress() >= 0) {
             val progress = object : View(this) {
@@ -1457,22 +1472,15 @@ class HomeActivity : Activity() {
                     if (share > 0) canvas.drawRoundRect(0f, 0f, width * share, height.toFloat(), r, r, done)
                 }
             }
-            chip.addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, S.px(4), Gravity.BOTTOM).apply {
-                leftMargin = S.px(18)
-                rightMargin = S.px(26)
-                bottomMargin = S.px(12)
+            // Under the words, from where they begin: the cover keeps its whole height.
+            chip.addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, S.px(3), Gravity.BOTTOM).apply {
+                leftMargin = S.px(12 + NowPlaying.COVER + 16)
+                rightMargin = S.px(24)
+                bottomMargin = S.px(10)
             })
             nowLine = progress
         }
         chip.visibility = View.VISIBLE
-        placeNowChip()
-    }
-
-    /** The chip is there while the shelf rests and goes as it comes up. */
-    private fun placeNowChip() {
-        val chip = nowChip ?: return
-        if (playing == null) return
-        chip.alpha = 1f - rowsShown()
     }
 
     /** The line moves on once a second while the music plays and the screen shows. */
@@ -1623,7 +1631,8 @@ class HomeActivity : Activity() {
         ) else null) ?: reachable(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         openMenu(anchor, listOfNotNull(
             MenuItem(getString(R.string.np_allow_why), symbol = R.drawable.ic_info) {},
-            page?.let { MenuItem(getString(R.string.np_allow_settings), symbol = R.drawable.ic_gear) { open(it) } },
+            // The focus starts on the way to the page, not on the line that explains it.
+            page?.let { MenuItem(getString(R.string.np_allow_settings), checked = true, symbol = R.drawable.ic_gear) { open(it) } },
             if (page == null) MenuItem(getString(R.string.np_allow_adb), symbol = R.drawable.ic_chevron_right) {} else null,
             if (page == null) MenuItem("adb shell " + getString(R.string.np_allow_command)) {} else null,
         ), width = 1100, title = getString(R.string.np_allow_title))
