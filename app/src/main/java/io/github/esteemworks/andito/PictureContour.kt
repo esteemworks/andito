@@ -2,10 +2,14 @@ package io.github.esteemworks.andito
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ComposeShader
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -23,6 +27,13 @@ import kotlin.math.sqrt
  * with its contour hairlines, a wide soft light, the pale terrace, the foot and the two lowest
  * levels above it stand still. The upper five levels shift together in one direction and back, the
  * higher a level lies the further, so the model seems to tilt a little under the eye.
+ *
+ * Paper with depth (06.12.2026, artboard ContourPaper): seen from above, the low levels lie
+ * farthest. The depth comes first from the relief itself: each level stands higher over the one
+ * below, so it throws a longer and softer shadow and shows a thicker cut edge, and the low levels
+ * lie under a breath of the ground's air. Blur stays subtle: the hairlines and the two lowest
+ * levels 1.6, sharper level by level up to the tops. The light on the ground is wider and falls
+ * off fast, and under the shelf the ground settles over the feet of the relief.
  *
  * Drawn first in Claude Design (artboard Contour). There seven levels shift and the light wanders
  * across the ground; here five shift and the light stands where the artboard begins with it.
@@ -184,39 +195,91 @@ object Contour : Picture("contour", "Contour") {
 
     // ----- drawing -----
 
-    override fun ground(canvas: Canvas) {
+    /** The ground sheet's own gradient, corner to corner, light where the light comes from. */
+    private fun groundShader(): Shader {
         val light = Look.light
         val base = Look.wallBase
-        val sun = sunc
-        val p = paint()
-        p.shader = LinearGradient(
+        return LinearGradient(
             0f, 0f, 1920f, 1080f,
-            intArrayOf(mix(base, sun, if (light) 0.9f else 0.97f), base, mix(if (light) Look.wall4 else Look.wall3, base, if (light) 0.34f else 0.3f)),
+            intArrayOf(mix(base, sunc, if (light) 0.9f else 0.97f), base, mix(if (light) Look.wall4 else Look.wall3, base, if (light) 0.34f else 0.3f)),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
         )
-        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+    }
 
-        // A wide soft light on the ground sheet, an ellipse wider than high. In the artboard it wanders; here it stays where it begins.
-        val glow = if (light) 0.75f else if (night) 0.1f else 0.16f
-        canvas.save()
-        canvas.translate(430f, 720f)
-        canvas.scale(1f, 400f / 620f)
-        p.shader = RadialGradient(0f, 0f, 620f, intArrayOf(alpha(sun, glow), alpha(sun, glow * 0.4f), alpha(sun, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(0f, 0f, 620f, p)
-        canvas.restore()
+    /**
+     * The wide soft light on the ground sheet, an ellipse wider than high, bright in its middle and
+     * falling off fast. In the artboard it wanders; here it stays where it begins.
+     */
+    private fun glowShader(): Shader {
+        val glow = if (Look.light) 0.75f else if (night) 0.1f else 0.16f
+        val sun = sunc
+        return RadialGradient(
+            430f, 720f, 1000f,
+            intArrayOf(alpha(sun, glow * 1.27f), alpha(sun, glow * 0.73f), alpha(sun, glow * 0.16f), alpha(sun, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
+        ).apply { setLocalMatrix(Matrix().apply { setScale(1f, 650f / 1000f, 430f, 720f) }) }
+    }
+
+    /** How high each level stands over the one below it: 0.45 at the foot to 1.6 at the top. */
+    private fun height(i: Int) = 0.45f + 1.15f * i / (rho.size - 1)
+
+    /**
+     * How soft each level is as a whole: seen from above the low ones lie farthest (artboard
+     * ContourPaper). The artboard softens the fifth level by 0.35 too, less than a pixel can show.
+     */
+    private val softness = floatArrayOf(1.6f, 1.6f, 1.1f, 0.7f, 0f, 0f, 0f, 0f, 0f)
+
+    /** The breath of the ground's air laid over everything below each level, so the low levels sit deeper. */
+    private val haze = floatArrayOf(0f, 0.07f, 0.06f, 0.05f, 0.03f, 0f, 0f, 0f, 0f)
+
+    private fun haze(canvas: Canvas, i: Int) {
+        if (haze[i] <= 0f) return
+        val p = paint()
+        p.shader = groundShader()
+        p.alpha = (haze[i] * 255).toInt()
+        canvas.drawRect(-40f, -40f, 1960f, 1120f, p)
+    }
+
+    /**
+     * Under the shelf the ground settles over the feet of the relief: its gradient and its light laid
+     * over all from y 790 down, fading in. With [paint] set to draw only where something lies, it
+     * calms a sheet as it would be calmed under a calm laid over the whole picture.
+     */
+    private fun calm(canvas: Canvas, paint: Paint = paint()) {
+        val fade = LinearGradient(0f, 790f, 0f, 1120f, intArrayOf(0x00FFFFFF, alpha(Color.WHITE, 0.7f), alpha(Color.WHITE, 0.85f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        for (shader in listOf(groundShader(), glowShader())) {
+            paint.shader = ComposeShader(shader, fade, PorterDuff.Mode.DST_IN)
+            canvas.drawRect(-40f, 790f, 1960f, 1120f, paint)
+        }
+    }
+
+    override fun ground(canvas: Canvas) {
+        val light = Look.light
+        val p = paint()
+        p.shader = groundShader()
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
+        p.shader = glowShader()
+        canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
-        val hair = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // The hairlines lie on the ground as far down as the lowest level, as soft as it.
+        val hair = Depth.soft(Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.5f
-        }
-        val lineColor = if (light) mix(Look.wall3, Color.BLACK, 0.42f) else mix(Look.wall1, base, 0.6f)
+        }, 1.6f)
+        val lineColor = if (light) mix(Look.wall3, Color.BLACK, 0.42f) else mix(Look.wall1, Look.wallBase, 0.6f)
         for ((path, strength) in hairlines) {
             hair.color = alpha(lineColor, strength)
             canvas.drawPath(path, hair)
         }
 
-        for (i in 0 until FIRST_MOVING) level(canvas, levels[i], levelColor(i))
+        for (i in 0 until FIRST_MOVING) {
+            haze(canvas, i)
+            level(canvas, levels[i], levelColor(i), i)
+        }
+        // The air before the first level that moves stands still with what it lies on.
+        haze(canvas, FIRST_MOVING)
+        calm(canvas)
     }
 
     override fun pieces(): List<Piece> = (FIRST_MOVING until levels.size).map { i ->
@@ -227,26 +290,45 @@ object Contour : Picture("contour", "Contour") {
         val dx = -1.6f * (i - 1)
         val dy = -1.2f * (i - 1)
         val color = levelColor(i)
-        // Room for the wide shadow: it lies 14 and 20 to the lower right, and its blur runs out about 30 to every side.
-        Sheet(RectF(b.left - 20f, b.top - 16f, b.right + 62f, b.bottom + 72f), move = { t, m -> m.setTranslate(Scene.swing(t, 40f, dx), Scene.swing(t, 40f, dy)) }) {
-            level(it, path, color)
+        // Room for the wide shadow: up to 22 and 32 to the lower right on the top level, and its blur runs out about 40 to every side.
+        val at = RectF(b.left - 20f, b.top - 16f, b.right + 62f, b.bottom + 72f)
+        Sheet(at, move = { t, m -> m.setTranslate(Scene.swing(t, 40f, dx), Scene.swing(t, 40f, dy)) }, soft = softness[i]) {
+            if (at.bottom > 790f) {
+                // A level that reaches down under the shelf is calmed only where it lies, its
+                // shadow included, in a layer of its own.
+                it.saveLayer(at, null)
+                level(it, path, color, i)
+                calm(it, paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) })
+                it.restore()
+            } else {
+                level(it, path, color, i)
+            }
         }
     }
 
-    /** One level: a wide soft shadow and a close sharp one to the lower right, a rim of light, and the sheet with its gradient set a little below it. */
-    private fun level(canvas: Canvas, path: Path, color: Int) {
+    /**
+     * One level: a wide soft shadow and a close sharp one to the lower right, a rim of light, and
+     * the sheet with its gradient set a little below it. The higher it stands ([height]), the
+     * longer and softer its shadows and the thicker its cut edge. The still ones are made soft
+     * here, shape by shape; those that move are soft as a whole sheet.
+     */
+    private fun level(canvas: Canvas, path: Path, color: Int, i: Int) {
         val light = Look.light
         val sun = sunc
-        Wallpaper.shadow(canvas, path, 14f, 20f, 16f, Look.wallShadow * (if (light) 1.3f else 0.95f))
-        Wallpaper.shadow(canvas, path, 4f, 6f, 4f, Look.wallShadow * (if (light) 1.7f else 1.15f))
+        val k = height(i)
+        val wide = if (k < 0.7f) 8f else if (k < 1f) 12f else if (k < 1.3f) 16f else 22f
+        val close = if (k < 0.8f) 2.2f else if (k < 1.25f) 4f else 6f
+        Wallpaper.shadow(canvas, path, 14f * k, 20f * k, wide, Look.wallShadow * (if (light) 1.3f else 0.95f))
+        Wallpaper.shadow(canvas, path, 4f * k, 6f * k, close, Look.wallShadow * (if (light) 1.7f else 1.15f))
         val p = paint()
+        if (i < FIRST_MOVING) Depth.soft(p, softness[i])
         p.color = mix(color, sun, 0.4f)
         canvas.drawPath(path, p)
         val b = RectF()
         path.computeBounds(b, true)
         p.shader = LinearGradient(b.left, b.top, b.right, b.bottom, intArrayOf(mix(color, sun, 0.8f), color, mix(color, Color.BLACK, 0.84f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         canvas.save()
-        canvas.translate(1.6f, 2.2f)
+        canvas.translate(0.9f + 1.2f * k, 1.2f + 1.7f * k)
         canvas.drawPath(path, p)
         canvas.restore()
     }
