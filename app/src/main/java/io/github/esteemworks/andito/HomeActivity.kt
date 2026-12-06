@@ -1492,7 +1492,10 @@ class HomeActivity : Activity() {
             chip.visibility = View.GONE
             return
         }
-        val app = labels[now.pkg] ?: apps.firstOrNull { it.pkg == now.pkg }?.label ?: now.pkg
+        // An app without a TV start (a cast stream, a player in the background) still has a name.
+        val app = labels[now.pkg] ?: apps.firstOrNull { it.pkg == now.pkg }?.label
+            ?: runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(now.pkg, 0)).toString() }.getOrNull()
+            ?: now.pkg
         nowInfo?.contentDescription = getString(R.string.np_chip, now.title)
         nowCover?.apply {
             if (now.cover != null) {
