@@ -1356,8 +1356,15 @@ class HomeActivity : Activity() {
         // Going down from the favorites asks for more: the shelf comes up.
         rows.onRow = { row -> if (row >= 1 && !raised) setRaised(true) }
         pane.addView(rows, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        // The rows end at the glass's own shape, its rounded upper corners too, not at a rectangle:
+        // scrolled up, they showed past the curve at the corners (Leon, 06.12.2026). An outline
+        // clip costs the graphics chip next to nothing, unlike a path.
+        pane.roundClip(S.f(44f), topOnly = true)
         shelf.addView(pane, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         edges = Edges(this)
+        edges.roundClip(S.f(44f), topOnly = true)
+        edges.rows = rows
+        rows.onScrolled = { edges.track.wake() }
         shelf.addView(edges, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         home.addView(shelf, FrameLayout.LayoutParams(S.px(1840), screenH - top).apply {
             leftMargin = S.px(40)
@@ -1380,7 +1387,9 @@ class HomeActivity : Activity() {
      * rests: coming up, the shelf covers that place.
      */
     private fun buildNowChip() {
-        val chip = GlassPanel(this, blurred, S.f(30f))
+        // Like the bar: it draws its glass and its shadow itself once the screen is baked, so nothing
+        // clips it to its own outline and the shadow falls on the picture.
+        val chip = GlassPanel(this, blurred, S.f(30f), baked = true)
         chip.foreground = FocusPlate(S.f(30f)).apply { alpha = 0 }
         chip.isFocusable = true
         chip.isClickable = true

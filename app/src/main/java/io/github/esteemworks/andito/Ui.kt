@@ -911,6 +911,18 @@ class Edges(context: Context) : View(context) {
 
     private var strips: List<Strip> = emptyList()
 
+    /**
+     * Where one is in the rows under the favorites (Kit, tv/STYLESHEET.md, Scroll track), drawn
+     * here, over the fading strips, so the strip along the right edge does not half cover it.
+     */
+    val track = ScrollTrack(this)
+    var rows: Rows? = null
+
+    override fun onDetachedFromWindow() {
+        track.stop()
+        super.onDetachedFromWindow()
+    }
+
     // For a picture that moves: the glass of this moment, and where this view lies on the screen.
     private var frame: Bitmap? = null
     private var atX = 0
@@ -977,6 +989,7 @@ class Edges(context: Context) : View(context) {
         val moving = frame
         if (moving == null) {
             for (strip in strips) canvas.drawBitmap(strip.picture, strip.x, strip.y, null)
+            drawTrack(canvas)
             return
         }
         val w = width.toFloat()
@@ -987,10 +1000,14 @@ class Edges(context: Context) : View(context) {
             val side = S.f(48f)
             val low = S.f(48f)
             val high = S.f(24f)
+            // To every edge, the rounded corners too: this view is clipped to the glass's shape
+            // (see buildShelf), and rows that scrolled up into a corner sank there into nothing
+            // only where a strip lay. Without one in the corners they stood there sharp and
+            // seemed to slip out past the curve (Leon, 06.12.2026).
             listOf(
-                Fade(RectF(0f, round, side, h), 0f, 0f, 1f, 0f),
-                Fade(RectF(w - side, round, w, h), 1f, 0f, 0f, 0f),
-                Fade(RectF(round, 0f, w - round, high), 0f, 0f, 0f, 1f),
+                Fade(RectF(0f, 0f, side, h), 0f, 0f, 1f, 0f),
+                Fade(RectF(w - side, 0f, w, h), 1f, 0f, 0f, 0f),
+                Fade(RectF(0f, 0f, w, high), 0f, 0f, 0f, 1f),
                 Fade(RectF(0f, h - low, w, h), 0f, 1f, 0f, 0f),
             ).also { fades = it }
         }
@@ -1012,6 +1029,12 @@ class Edges(context: Context) : View(context) {
         // The strips lie over the light line along the edge of the glass, so it is drawn again on top.
         rim.color = Look.GLASS_LINE
         canvas.drawRoundRect(line / 2, line / 2, w - line / 2, h + round * 2, round, round, rim)
+        drawTrack(canvas)
+    }
+
+    private fun drawTrack(canvas: Canvas) {
+        val list = rows ?: return
+        track.draw(canvas, list.height, list.visibleHeight, list.scrollY)
     }
 
     /**
@@ -1138,6 +1161,14 @@ class Rows(context: Context) : LinearLayout(context) {
 
     /** Told which row the focus has come to, counted from the top. */
     var onRow: ((Int) -> Unit)? = null
+
+    /** Told whenever the rows have moved up or down. */
+    var onScrolled: (() -> Unit)? = null
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        if (t != oldt) onScrolled?.invoke()
+    }
     private var glide: ObjectAnimator? = null
 
     init {

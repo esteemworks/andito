@@ -11,6 +11,8 @@ release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on 
 - A settings page opened anew starts at the top. Background used to open on the chosen picture, below its colors; a page that is only a choice still opens on the entry that is chosen
 - With the focus on the last row of a settings page, the page shows its end, and Down scrolls on to what stands below
 - The back button of the settings is a rounded square, no longer a disc, as the family's other controls
+- The rows under the favorites end at the rounded shape of their glass while they scroll: nothing slips out past its upper corners any more, and they sink into the glass at the corners as along its edges
+- The rows under the favorites show where you are, with the same thin track as the settings and all apps
 
 ## 0.20.3 (2026-12-06)
 
