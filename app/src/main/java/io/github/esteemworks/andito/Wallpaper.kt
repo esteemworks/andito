@@ -29,6 +29,8 @@ import kotlin.math.sin
  * - Wide gradients show steps on a TV panel. A fine grain over the whole picture hides them.
  * - The upper left stays calm for the clock. The lower part lies under glass, so what matters
  *   in a picture happens in the upper right.
+ * - Depth comes from haze and color first, from the scenery second and from mild blur last, and
+ *   all blur is paid while drawing, never per frame: see [Depth].
  */
 object Wallpaper {
 
@@ -428,8 +430,12 @@ object Wallpaper {
         return bitmap
     }
 
-    /** A part of a scene: what [draw] paints inside [at], on clear ground, as sharp as the screen. */
-    fun part(at: RectF, k: Float, draw: (Canvas) -> Unit): Bitmap {
+    /**
+     * A part of a scene: what [draw] paints inside [at], on clear ground, as sharp as the screen,
+     * or [softness] soft (see [Depth]), blurred here once. Leave room inside [at] for the blur to
+     * run out into. The grain comes after the blur, so a soft part has the same grain as a sharp one.
+     */
+    fun part(at: RectF, k: Float, softness: Float = 0f, grain: Boolean = true, draw: (Canvas) -> Unit): Bitmap {
         val w = kotlin.math.ceil(at.width() * k).toInt().coerceAtLeast(1)
         val h = kotlin.math.ceil(at.height() * k).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -439,7 +445,8 @@ object Wallpaper {
         canvas.translate(-at.left, -at.top)
         draw(canvas)
         canvas.restore()
-        grain(canvas, w, h, onlyOnWhatIsThere = true)
+        if (softness > 0f) Depth.soften(bitmap, softness * k)
+        if (grain) grain(canvas, w, h, onlyOnWhatIsThere = true)
         return bitmap
     }
 

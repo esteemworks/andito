@@ -107,6 +107,8 @@ gradlew.bat assembleDebug
 ```
 
 The app is `app/build/outputs/apk/debug/app-debug.apk`, signed with the development key of the PC it was built on.
+Its app id ends in `.dev` (`io.github.esteemworks.andito.dev`), so it installs beside a release build instead of
+replacing it.
 
 A release build is signed only when `keystore.properties` lies beside `settings.gradle.kts` (never committed):
 
@@ -142,17 +144,20 @@ test and keeps them for seven days, without a release. The secrets `SIGNING_KEY`
 - A moving picture is a `Scene` (`Scene.kt`): a ground that stands still and a handful of parts drawn once, shown a little turned or shifted thirty times a second. Each scene also draws itself small and blurred; from that the glass of bar and shelf is made for every frame, so the glass moves with the picture, under menus and the settings too. While a key was just pressed the glass waits a moment and the picture moves on; behind another app it holds still.
 - Dark tones of a color world are made by `deepen()`: less light, more color, warm hues towards red. Mixed with black, orange turns to bronze.
 - Shadows under tiles, panels and sheets come from one small blurred picture per kind, laid out in parts around the shape (`SoftShadow` in `Ui.kt`). Only the rim that can be seen is drawn.
+- Depth in the pictures comes from haze and color first, from the scenery second and from mild blur last (`Depth` in `Depth.kt`). All blur is paid once while a picture is drawn, never per frame.
 - Every word is set in Bricolage Grotesque (SIL Open Font License, the license lies beside the font in `assets/fonts`), with the optical size that fits its size.
 
 ## Look at the pictures off the TV
 
 ```
-adb shell am start -n io.github.esteemworks.andito/.HomeActivity --es sheet all
-adb exec-out run-as io.github.esteemworks.andito cat files/sheets/bloom.png > bloom.png
+adb shell am start -n io.github.esteemworks.andito.dev/io.github.esteemworks.andito.HomeActivity --es sheet all
+adb exec-out run-as io.github.esteemworks.andito.dev cat files/sheets/bloom.png > bloom.png
 ```
 
-Writes every picture in the four lights of the day on one sheet, and once at full size. `run-as` works with debug
-builds only.
+Writes every picture in the four lights of the day on one sheet (`bloom.png`), and once at full size in the light of
+the hour (`bloom-full.png`). The log tells how long the full size took to draw, and for the light hours how well the
+clock reads on each picture (`clock contrast`, at least 4.5 to 1). `run-as` works with debug builds only, which carry
+the app id ending in `.dev`.
 
 ## From TV Home
 

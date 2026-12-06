@@ -38,6 +38,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 /**
  * The home screen. It can hold the TV's Home role: the Home button and a restart then land here.
@@ -524,6 +525,8 @@ class HomeActivity : Activity() {
                     Phase.values().forEachIndexed { i, phase ->
                         Look.set(prefs, phase, getString(R.string.own_picture))
                         val one = Wallpaper.render(kind, 960, 540)
+                        // The rule of the light hours (Depth.CLOCK): at least 4.5 to 1 behind the dark clock.
+                        if (phase.light) Log.i(TAG, "sheet $kind $phase: clock contrast ${(Depth.clockContrast(one) * 10).roundToInt() / 10f} to 1")
                         canvas.drawBitmap(one, (i % 2) * 960f, (i / 2) * 540f, null)
                         one.recycle()
                     }

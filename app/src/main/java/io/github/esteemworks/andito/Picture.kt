@@ -36,13 +36,23 @@ sealed class Piece
  * with the seconds, as a matrix in the measure of the design: shifted, turned around a point,
  * grown, or several of these. It returns to where it began, and at second zero it should leave
  * the sheet where the still picture has it. [shine] is how much of the sheet shows, 0 to 1.
+ *
+ * [soft] makes the whole sheet that soft, as a far cloud bank or a distant ridge that moves (see
+ * [Depth]). It is blurred once, when its bitmap is made, and costs nothing per frame; the bitmap
+ * grows by [Depth.room] on every side for the blur to run out into ([area]). A sheet that stands
+ * still and is soft in parts needs no softness of its own: [Depth.soft] and [Depth.softly] inside
+ * its drawing are cheaper.
  */
 class Sheet(
     val at: RectF,
     val move: ((t: Float, matrix: Matrix) -> Unit)? = null,
     val shine: ((t: Float) -> Float)? = null,
+    val soft: Float = 0f,
     val draw: (canvas: Canvas) -> Unit,
-) : Piece()
+) : Piece() {
+    /** The place the sheet's bitmap covers: [at], and room for its blur. */
+    val area: RectF get() = Depth.room(soft).let { RectF(at.left - it, at.top - it, at.right + it, at.bottom + it) }
+}
 
 /**
  * Something small that is drawn anew for every frame, where it stands among the sheets: stars
@@ -93,9 +103,10 @@ object Pictures {
                     if (shown <= 0f) continue
                     matrix.reset()
                     piece.move?.invoke(0f, matrix)
-                    if (shown < 1f) canvas.saveLayerAlpha(piece.at, (shown * 255).toInt()) else canvas.save()
+                    if (shown < 1f) canvas.saveLayerAlpha(piece.area, (shown * 255).toInt()) else canvas.save()
                     canvas.concat(matrix)
-                    piece.draw(canvas)
+                    // A soft sheet is blurred here as in the scene, so still and moving look alike.
+                    Depth.softly(canvas, piece.at, piece.soft, piece.draw)
                     canvas.restore()
                 }
             }
@@ -116,9 +127,10 @@ object Pictures {
             when (piece) {
                 is Live -> piece
                 is Sheet -> {
-                    val sharp = Wallpaper.part(piece.at, k, piece.draw)
-                    val (soft, softAt) = Wallpaper.softPart(sharp, piece.at, glass)
-                    val at = RectF(piece.at.left, piece.at.top, piece.at.left + sharp.width / k, piece.at.top + sharp.height / k)
+                    val area = piece.area
+                    val sharp = Wallpaper.part(area, k, piece.soft, draw = piece.draw)
+                    val (soft, softAt) = Wallpaper.softPart(sharp, area, glass)
+                    val at = RectF(area.left, area.top, area.left + sharp.width / k, area.top + sharp.height / k)
                     Layer(sharp, at, soft, softAt, piece.move ?: { _, _ -> }, piece.shine)
                 }
             }

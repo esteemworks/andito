@@ -34,6 +34,12 @@ android {
     }
 
     buildTypes {
+        // A debug build installs beside the release one, so pictures can be looked at on a TV whose
+        // Andito is signed with the release key: same code, its own app id and its own files.
+        debug {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")

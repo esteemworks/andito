@@ -119,10 +119,11 @@
 
         <!-- Tells the family's other apps the colors of this home screen, so they can take them (Laterna does).
              Read only, nothing but colors and whether this is the home screen, so no permission guards it. In the
-             Home key service's small process, which lives while this app is the home screen. -->
+             Home key service's small process, which lives while this app is the home screen. The authority follows
+             the app id, so a debug build (.dev) installs beside the release one. -->
         <provider
             android:name=".LookProvider"
-            android:authorities="io.github.esteemworks.andito.look"
+            android:authorities="${applicationId}.look"
             android:exported="true"
             android:process=":keys" />
     </application>
