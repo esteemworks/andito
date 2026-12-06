@@ -3,6 +3,14 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.22.0 (2026-12-06)
+
+- All sixteen pictures have depth, as chosen on the canvas ("paper with depth"): the same paper scenes, now with near, middle and far. Far planes take on the air of the hour and grow lighter and simpler, the farthest are a little soft, near ones stay sharp. The sun, the moon and their rings are as soft as what stands in front of them, so nothing sharp sits behind something blurred
+- The scenes show depth themselves: things grow smaller with distance, there are more planes, framing pieces stand in the bottom corners and what stands on the ground casts a shadow. Woods has five rows of trees down to a far hill line, a near bank with stones, a path and ferns; Lisboa steps down in terraces to the river, with the near houses at the sides; Skyline has a river in front; Coast has small hotels and palms down the shore and a lifeguard hut; Cumulus a third balloon, Tide a far sail and a buoy, Orbit a near moon, Koi fish deep down in the pond
+- The light follows the time of day in every picture: low on the left in the morning, high by day, low on the right in the evening, the moon at night. Coast's sun used to stand in one place
+- The clock stays easy to read in the light hours on every picture
+- A picture that is shown for the first time no longer holds up the home screen: the screen stands at once on the picture's base color, and the picture fades in as soon as it is drawn
+
 ## 0.21.0 (2026-12-06)
 
 - Now playing: what plays on the TV, from any app that reports a media session (Spotify, YouTube Music, Plex, Jellyfin and others), shows in a piece of glass right of the bar at the top, with cover, title, artist, app and a thin line for how far the piece has come. Right from the bar or up from the favorites reaches it. With the focus in it, Previous, Play or Pause and Next come out inside the glass; OK on the piece itself opens the app. When nothing plays, it is not there. The favorite of the app that plays carries a small mark that moves with the music and stands still while it is paused. A paused piece goes after ten minutes
