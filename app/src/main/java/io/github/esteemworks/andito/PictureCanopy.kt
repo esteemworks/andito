@@ -6,6 +6,8 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -29,13 +31,23 @@ import kotlin.math.sin
  * and full, each casting its shadow on what lies behind. Long shafts of light fall between them,
  * and a bird sits on a thin branch in the middle distance.
  *
+ * Paper with depth (06.12.2026, artboard CanopyPaper): depth comes first from the leaves
+ * themselves, the farther a leaf, the more it takes the color of the air, the fainter its veins
+ * and edge and the shorter its shadow. Blur only adds a breath: 2 on the far leaves, 0.9 on the
+ * middle ones, the near ones sharp. The shafts of light are air, soft at their edges; one of them
+ * passes between the far and the middle leaves, which cut across it. Bands of air part the
+ * planes, the branch and the bird take a breath of air too, a lit edge on the bird's head and
+ * back, and towards the shelf the picture calms into the air.
+ *
  * What moves: the six nearest leaves sway, each around the point where its stem leaves the
  * frame, the nearest ones furthest and fastest. The branch with the bird sways a little. Pollen
  * drifts by day, fireflies glow in the dark. The four farthest leaves and the shafts of light
  * stand still in the ground. Nothing pulses.
  *
- * Drawn first in Claude Design. Every leaf outline there comes from a small generator with its
- * own seed; those generators are ported here, so the shapes come out as designed.
+ * Drawn first in Claude Design (artboards Canopy, CanopyPaper). Every leaf outline there comes
+ * from a small generator with its own seed; those generators are ported here, so the shapes come
+ * out as designed. There the nearest of the middle leaves, a palm, lies behind two of the shafts
+ * and a band of air; here it sways as a sheet of its own, so it lies in front of them.
  */
 object Canopy : Picture("canopy", "Canopy") {
 
@@ -59,11 +71,15 @@ object Canopy : Picture("canopy", "Canopy") {
 
     private val air get() = mix(Look.wall4, Look.wallBase, 0.5f)
 
+    /** The air of the hour as the sky shows it: in the bands between the planes and in the calm towards the shelf. */
+    private val skyAir get() = mix(Look.wall4, Look.wallBase, if (Look.light) 0.55f else 0.42f)
+
     // Leaf tones by nearness, 0 far to 1 near: far leaves sink into the air, near ones are deep and full.
     private fun body(near: Float) = mix(mix(Look.wall3, Color.BLACK, if (Look.light) 0.86f else 0.62f), air, 0.25f + near * 0.75f)
     private fun lush(near: Float) = mix(mix(Look.wall2, Look.wall3, if (Look.light) 0.45f else 0.55f), air, 0.3f + near * 0.7f)
     private fun crest(near: Float) = mix(mix(Look.wall2, sun, 0.7f), air, 0.2f + near * 0.6f)
-    private val ink get() = mix(mix(Look.wall3, Color.BLACK, if (Look.light) 0.42f else 0.30f), air, 0.8f)
+    // The branch and the bird stand in the middle distance: dark, but a breath of air lies on them, less than on the far leaves.
+    private val ink get() = mix(mix(Look.wall3, Color.BLACK, if (Look.light) 0.42f else 0.30f), air, 0.68f)
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
@@ -385,6 +401,9 @@ object Canopy : Picture("canopy", "Canopy") {
         val offset = listOf(8f to 10f, 12f to 16f, 18f to 24f, 26f to 34f)[def.depth]
         val blur = if (def.depth > 1) 16f else 10f
         val shade = listOf(0.5f, 0.7f, 0.9f, 1f)[def.depth]
+
+        /** How soft the leaf itself is, not its shadow: the far ones a breath, the middle ones less, the near ones sharp. */
+        val soft = listOf(Depth.FAR, 0.9f, 0f, 0f)[def.depth]
     }
 
     private fun leaf(def: Def): Leaf {
@@ -422,11 +441,20 @@ object Canopy : Picture("canopy", "Canopy") {
     }
 
     private fun drawLeaf(canvas: Canvas, leaf: Leaf) {
+        Wallpaper.shadow(canvas, leaf.shadow, leaf.offset.first, leaf.offset.second, leaf.blur, Look.wallShadow * 1.3f * leaf.shade)
+        if (leaf.soft <= 0f) return leafItself(canvas, leaf)
+        // Soft as a whole, as the artboard's group: around the sheet, with room for the stem.
+        val area = RectF()
+        leaf.shadow.computeBounds(area, true)
+        area.set(max(area.left - 100f, -60f), max(area.top - 100f, -60f), min(area.right + 100f, 1980f), min(area.bottom + 100f, 1140f))
+        Depth.softly(canvas, area, leaf.soft) { leafItself(it, leaf) }
+    }
+
+    private fun leafItself(canvas: Canvas, leaf: Leaf) {
         val near = leaf.near
         val b = body(near)
         val c = crest(near)
         val lush = lush(near)
-        Wallpaper.shadow(canvas, leaf.shadow, leaf.offset.first, leaf.offset.second, leaf.blur, Look.wallShadow * 1.3f * leaf.shade)
         val shape = leaf.shape
         canvas.save()
         canvas.concat(leaf.pose)
@@ -460,28 +488,71 @@ object Canopy : Picture("canopy", "Canopy") {
             floatArrayOf(0f, 0.16f, 0.46f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
-        // One large still light from the upper left.
+        // One large still light from the upper left, bright at its heart and wide.
         val glare = if (night) 0.12f else if (Look.light) 0.6f else 0.2f
         p.shader = RadialGradient(
-            120f, -80f, 1300f, intArrayOf(alpha(sun, glare), alpha(sun, glare * 0.3f), alpha(sun, 0f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP,
+            120f, -80f, 1300f,
+            intArrayOf(alpha(sun, (glare * 1.58f).coerceAtMost(1f)), alpha(sun, glare * 0.92f), alpha(sun, glare * 0.2f), alpha(sun, 0f)),
+            floatArrayOf(0f, 0.08f, 0.4f, 1f), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, 0f, 1920f, 1080f, p)
         p.shader = null
 
-        for (i in 0 until FIRST_MOVING) drawLeaf(canvas, leaf(defs[i]))
+        // The far leaves, one shaft between them and the middle leaves, which cut across it, and the air between.
+        for (i in 0 until FIRST_MOVING) {
+            if (defs[i].depth == 1 && defs[i - 1].depth == 0) {
+                shaft(canvas, floatArrayOf(1080f, 1170f, 1580f, 1470f))
+                band(canvas, 300f)
+                band(canvas, 600f)
+            }
+            drawLeaf(canvas, leaf(defs[i]))
+        }
+        band(canvas, 400f)
 
-        // Shafts of light: long pale sheets in front of the far leaves. In the design they fade a little, very slowly; here they stand.
+        // Shafts of light: long pale soft-edged sheets of air in front of the middle leaves. In the
+        // design they fade a little, very slowly; here they stand.
+        shaft(canvas, floatArrayOf(780f, 930f, 1330f, 1120f))
+        shaft(canvas, floatArrayOf(1300f, 1470f, 1900f, 1690f))
+        calm(canvas)
+    }
+
+    /** A shaft of light from the top edge to below the bottom one: its upper and lower corners, as x. */
+    private fun shaft(canvas: Canvas, q: FloatArray) {
         val shaft = if (night) 0.1f else if (Look.light) 0.42f else 0.16f
+        val p = Depth.soft(paint(), 16f)
         p.shader = LinearGradient(
             900f, -40f, 1330f, 1120f, intArrayOf(alpha(sun, shaft), alpha(sun, shaft * 0.4f), alpha(sun, 0f)), floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP,
         )
-        for (q in listOf(
-            floatArrayOf(780f, 930f, 1330f, 1120f), floatArrayOf(1080f, 1150f, 1560f, 1470f), floatArrayOf(1300f, 1470f, 1900f, 1690f),
-        )) {
-            canvas.drawPath(Path().apply {
-                moveTo(q[0], -40f); lineTo(q[1], -40f); lineTo(q[2], 1120f); lineTo(q[3], 1120f); close()
-            }, p)
-        }
+        canvas.drawPath(Path().apply {
+            moveTo(q[0], -40f); lineTo(q[1], -40f); lineTo(q[2], 1120f); lineTo(q[3], 1120f); close()
+        }, p)
+    }
+
+    /** A band of air across the picture, 160 high, that parts two planes of leaves. */
+    private fun band(canvas: Canvas, top: Float) {
+        val c = skyAir
+        val p = paint()
+        p.shader = LinearGradient(0f, top, 0f, top + 160f, intArrayOf(alpha(c, 0f), alpha(c, 0.16f), alpha(c, 0f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-40f, top, 1960f, top + 160f, p)
+    }
+
+    /** Towards the shelf the picture calms into the air. */
+    private fun calm(canvas: Canvas, paint: Paint = paint()) {
+        val c = skyAir
+        paint.shader = LinearGradient(0f, 770f, 0f, 1080f, intArrayOf(alpha(c, 0f), alpha(c, 0.3f), alpha(c, 0.5f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(-100f, 770f, 2020f, 1200f, paint)
+    }
+
+    /**
+     * What [draw] paints inside [at], on a layer of its own, with the calm towards the shelf laid
+     * only on what it holds, as much as it holds there: so a sheet calms as the ground under it does.
+     */
+    private fun calmed(canvas: Canvas, at: RectF, draw: (Canvas) -> Unit) {
+        if (at.bottom <= 770f) return draw(canvas)
+        canvas.saveLayer(at, null)
+        draw(canvas)
+        calm(canvas, paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) })
+        canvas.restore()
     }
 
     // ----- the branch with the bird -----
@@ -551,6 +622,12 @@ object Canopy : Picture("canopy", "Canopy") {
         canvas.drawPath(Path().apply { moveTo(-6f, -40f); cubicTo(12f, -42f, 30f, -30f, 42f, -14f); cubicTo(24f, -15f, 6f, -22f, -8f, -31f); close() }, p)
         p.color = sun
         canvas.drawCircle(-24f, -53f, 1.8f, p)
+        // A lit edge over the head and along the back.
+        canvas.drawPath(Path().apply {
+            arcTo(RectF(-34f, -64f, -6f, -36f), -150.3f, 114.3f, true)
+            moveTo(-4f, -51f)
+            cubicTo(8f, -50f, 22f, -43f, 32f, -28f)
+        }, stroke(2f, alpha(sun, 0.55f)))
         canvas.restore()
     }
 
@@ -573,10 +650,11 @@ object Canopy : Picture("canopy", "Canopy") {
         for (i in FIRST_MOVING until defs.size) {
             val leaf = leaf(defs[i])
             val (seconds, reach) = sways[i]
-            val sheet = Sheet(place(leaf), move = { t, m -> m.setRotate(Scene.swing(t, seconds, reach), leaf.def.x, leaf.def.y) }) { drawLeaf(it, leaf) }
+            val at = place(leaf)
+            val sheet = Sheet(at, move = { t, m -> m.setRotate(Scene.swing(t, seconds, reach), leaf.def.x, leaf.def.y) }) { c -> calmed(c, at) { drawLeaf(it, leaf) } }
             out.add(sheet)
-            // The branch lies in the middle distance: behind the near leaves, in front of the farther ones.
-            if (i == FIRST_MOVING) out.add(Sheet(branchPlace(), move = { t, m -> m.setRotate(Scene.swing(t, 17f, 0.5f), 1975f, 420f) }) { branch(it) })
+            // The branch lies in the middle distance: behind the near leaves, in front of the farther ones, a breath soft.
+            if (i == FIRST_MOVING) out.add(Sheet(branchPlace(), move = { t, m -> m.setRotate(Scene.swing(t, 17f, 0.5f), 1975f, 420f) }, soft = 0.4f) { branch(it) })
         }
         out.add(motes())
         return out
