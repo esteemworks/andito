@@ -147,6 +147,7 @@ class HomeActivity : Activity() {
         load()
         // Every 6 hours, if switched on: Andito updates itself while the TV rests (UpdateJob). With the manager
         // or in a .dev build it only looks, and About shows what it found.
+        UpdateJob.settle(this)
         UpdateJob.schedule(this)
         watchRest()
         if (!UpdateJob.mine(this, prefs) && Updates.due(prefs)) io.execute { Updates.check(this, prefs) }

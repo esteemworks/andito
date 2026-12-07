@@ -62,7 +62,10 @@ class UpdateJob : JobService() {
     class Wake : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_MY_PACKAGE_REPLACED -> afterUpdate(context)
+                Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                    schedule(context)
+                    settle(context)
+                }
                 Intent.ACTION_BOOT_COMPLETED -> schedule(context)
             }
         }
@@ -189,14 +192,14 @@ class UpdateJob : JobService() {
         }
 
         /**
-         * After Andito was updated: the look goes on, and the Home key service is on again if it was before. Android
-         * keeps an accessibility service switched on across an update of its app; this only makes sure, where Andito
-         * may write the setting (given over adb).
+         * After Andito was updated: the reason an update waited is gone, and the Home key service is on again if it
+         * was before. Android keeps an accessibility service switched on across an update of its app; this only makes
+         * sure, where Andito may write the setting (given over adb). Called on Andito's own update and at every start
+         * of the home screen too: the TCL's app start guard keeps MY_PACKAGE_REPLACED from Andito (seen 07.12.2026).
          */
-        private fun afterUpdate(context: Context) {
+        fun settle(context: Context) {
             val prefs = Prefs(context)
-            prefs.updateWaits = ""
-            schedule(context)
+            if (prefs.updateWaits.isNotEmpty() && !Updates.ready(context, prefs)) prefs.updateWaits = ""
             if (!prefs.keysBeforeUpdate) return
             prefs.keysBeforeUpdate = false
             val resolver = context.contentResolver
