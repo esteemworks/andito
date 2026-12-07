@@ -160,8 +160,14 @@
     <string name="looked_yesterday">gestern</string>
     <string name="looked_days_ago">vor %d Tagen</string>
     <string name="up_to_date">Aktuell</string>
-    <string name="look_for_updates">Nach Updates suchen</string>
-    <string name="look_for_updates_detail">Einmal am Tag, auf GitHub</string>
+    <string name="update_automatically">Automatisch aktualisieren</string>
+    <string name="update_automatically_detail">Schaut alle 6 Stunden auf GitHub und installiert, während der Fernseher ruht</string>
+    <string name="update_automatically_manager">Schaut alle 6 Stunden auf GitHub. EsteemWorks installiert</string>
+    <string name="update_waits_rest">Installiert sich, während der Fernseher ruht, oder jetzt hier wählen</string>
+    <string name="update_waits_confirm">Android fragt einmal. Hier wählen, die nächsten laufen von selbst</string>
+    <string name="update_waits_allow">Andito das Installieren von Apps erlauben, dann aktualisiert es sich selbst</string>
+    <string name="update_waits_android">Dieser Fernseher fragt vor jedem Update. Hier wählen zum Installieren</string>
+    <string name="update_waits_failed">Beim letzten Mal nicht installiert. Hier wählen für einen neuen Versuch</string>
     <string name="esteemworks_apps">EsteemWorks-Apps</string>
     <string name="manager_detail">Andito im App-Manager der Familie</string>
     <string name="get_esteemworks">EsteemWorks holen</string>

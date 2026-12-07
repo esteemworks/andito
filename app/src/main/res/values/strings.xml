@@ -163,8 +163,14 @@
     <string name="looked_yesterday">yesterday</string>
     <string name="looked_days_ago" tools:ignore="PluralsCandidate">%d days ago</string>
     <string name="up_to_date">Up to date</string>
-    <string name="look_for_updates">Look for updates</string>
-    <string name="look_for_updates_detail">Once a day, on GitHub</string>
+    <string name="update_automatically">Update automatically</string>
+    <string name="update_automatically_detail">Looks on GitHub every 6 hours and installs while the TV rests</string>
+    <string name="update_automatically_manager">Looks on GitHub every 6 hours. EsteemWorks installs</string>
+    <string name="update_waits_rest">Installs itself while the TV rests, or choose this now</string>
+    <string name="update_waits_confirm">Android asks once. Choose this to install, the next ones go by themselves</string>
+    <string name="update_waits_allow">Allow Andito to install apps, then it updates by itself</string>
+    <string name="update_waits_android">This TV asks before every update. Choose this to install</string>
+    <string name="update_waits_failed">It did not install last time. Choose this to try again</string>
     <string name="esteemworks_apps">EsteemWorks apps</string>
     <string name="manager_detail">Andito in the family\'s app manager</string>
     <string name="get_esteemworks">Get EsteemWorks</string>

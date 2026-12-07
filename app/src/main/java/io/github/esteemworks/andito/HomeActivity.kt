@@ -145,8 +145,11 @@ class HomeActivity : Activity() {
         build()
         if (workbench) intent?.getStringExtra("sheet")?.let(::sheets)
         load()
-        // Once a day, if switched on: is a newer Andito out? Only remembered; About shows it.
-        if (Updates.due(prefs)) io.execute { Updates.check(this, prefs) }
+        // Every 6 hours, if switched on: Andito updates itself while the TV rests (UpdateJob). With the manager
+        // or in a .dev build it only looks, and About shows what it found.
+        UpdateJob.schedule(this)
+        watchRest()
+        if (!UpdateJob.mine(this, prefs) && Updates.due(prefs)) io.execute { Updates.check(this, prefs) }
         // Asked for by the family's app manager: About, at once.
         if (intent?.action == Updates.ACTION_APP) ui.post { if (!isDestroyed) openSettings("about", null) }
         // The rows of other apps need READ_TV_LISTINGS. On a TV set up without adb the app asks for it
@@ -422,8 +425,22 @@ class HomeActivity : Activity() {
     /** True from the moment the screen was no longer shown, until it shows again. */
     private var wasAway = false
 
+    /** Screen off or the screen saver on: a waiting update may install now. Only the system sends these. */
+    private val rest = UpdateJob.Rest()
+
+    @android.annotation.SuppressLint("InlinedApi")
+    private fun watchRest() {
+        // Sent by the system alone; earlier versions ignore the flag.
+        registerReceiver(rest, UpdateJob.Rest.filter(), RECEIVER_NOT_EXPORTED)
+    }
+
     override fun onDestroy() {
         if (watchingPackages) unregisterReceiver(packages)
+        if (!steppedAside) try {
+            unregisterReceiver(rest)
+        } catch (e: IllegalArgumentException) {
+            // Not registered: the screen stepped aside before it was built.
+        }
         nowPlaying?.stop()
         dropVeil()
         stopScene()
@@ -2453,11 +2470,21 @@ class HomeActivity : Activity() {
             list.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, S.px(72)))
             if (first == null || item.checked) first = row
         }
-        panel.addView(list)
         val place = IntArray(2)
         anchor.getLocationInWindow(place)
         val w = S.px(width)
-        val h = S.px(72 * items.size + 16 + headH)
+        val whole = S.px(72 * items.size + 16 + headH)
+        // A menu taller than the screen (many inputs, say) keeps 40 from its edges and scrolls, its rows sinking
+        // into the glass at both ends (Kit, tv/STYLESHEET.md, "Content never ends at a cut", every list).
+        val h = whole.coerceAtMost(screenH - S.px(80))
+        if (h < whole) {
+            val scroller = PageScroller(this, S.px(72), S.px(72)).apply { addView(list) }
+            val upper = UpperFade(panel)
+            scroller.setOnScrollChangeListener { _, _, y, _, _ -> upper.show(y) }
+            panel.addView(scroller, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            panel.addView(upper, FrameLayout.LayoutParams(MATCH_PARENT, S.px(56), Gravity.TOP))
+            panel.addView(LowerFade(panel), FrameLayout.LayoutParams(MATCH_PARENT, S.px(56), Gravity.BOTTOM))
+        } else panel.addView(list)
         val left: Int
         val top: Int
         val fromAbove: Boolean
@@ -2685,7 +2712,14 @@ class HomeActivity : Activity() {
             clipChildren = false
             addView(list)
         }
-        column.addView(scroller, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        // Rows scrolled up under the head sink into the glass there, as at the lower edge, instead of
+        // ending at a cut (Kit, tv/STYLESHEET.md, "Content never ends at a cut"; sheets fade 40 at the top).
+        val upper = UpperFade(panel)
+        scroller.setOnScrollChangeListener { _, _, y, _, _ -> upper.show(y) }
+        val window = FrameLayout(this)
+        window.addView(scroller, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        window.addView(upper, FrameLayout.LayoutParams(MATCH_PARENT, S.px(40), Gravity.TOP))
+        column.addView(window, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         panel.addView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         panel.addView(LowerFade(panel), FrameLayout.LayoutParams(MATCH_PARENT, S.px(56), Gravity.BOTTOM))
         return focus
@@ -3029,7 +3063,7 @@ class HomeActivity : Activity() {
                 ready && manager -> settingRow(card, getString(R.string.update_ready), getString(R.string.update_ready_manager, prefs.updateName) + "\n" + versionLine, symbol = R.drawable.ic_sparkle, tag = "update") {
                     if (!Updates.openManager(this)) Toast.makeText(this, R.string.manager_not_open, Toast.LENGTH_LONG).show()
                 }
-                ready -> settingRow(card, getString(R.string.update_to, prefs.updateName), getString(R.string.from_github_checked) + "\n" + versionLine, symbol = R.drawable.ic_sparkle, tag = "update") {
+                ready -> settingRow(card, getString(R.string.update_to, prefs.updateName), updateLine() + "\n" + versionLine, symbol = R.drawable.ic_sparkle, tag = "update") {
                     runUpdate(packageName, Updates.REPO)
                 }
                 else -> settingRow(
@@ -3038,8 +3072,11 @@ class HomeActivity : Activity() {
                     symbol = R.drawable.ic_search, value = if (prefs.updateChecked > 0) getString(R.string.up_to_date) else null, tag = "update",
                 ) { lookNow() }
             }
-            settingRow(card, getString(R.string.look_for_updates), getString(R.string.look_for_updates_detail), symbol = R.drawable.ic_clock, toggle = prefs.updates, tag = "updates") {
+            // One switch, "Update automatically", on by default (Kit, tv/STYLESHEET.md, "Updates install on their own").
+            val detail = if (manager) R.string.update_automatically_manager else R.string.update_automatically_detail
+            settingRow(card, getString(R.string.update_automatically), getString(detail), symbol = R.drawable.ic_clock, toggle = prefs.updates, tag = "updates") {
                 prefs.updates = !prefs.updates
+                UpdateJob.schedule(this)
                 fillSheet("about", "updates")
             }
         }
@@ -3118,6 +3155,17 @@ class HomeActivity : Activity() {
 
     /** While an update or the manager is being loaded and checked. */
     private var updating = false
+
+    /** Under "Update to": where the found update stands, and why it waits where Android would ask. */
+    private fun updateLine(): String = getString(
+        when (prefs.updateWaits) {
+            Updates.WAITS_CONFIRM -> R.string.update_waits_confirm
+            Updates.WAITS_ALLOW -> R.string.update_waits_allow
+            Updates.WAITS_ANDROID -> R.string.update_waits_android
+            Updates.WAITS_FAILED -> R.string.update_waits_failed
+            else -> if (UpdateJob.mine(this, prefs)) R.string.update_waits_rest else R.string.from_github_checked
+        },
+    )
 
     private fun lookedWhen(time: Long): String = when (val days = ((System.currentTimeMillis() - time) / 86_400_000L).toInt()) {
         0 -> getString(R.string.looked_today)

@@ -3,6 +3,12 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.23.0 (2026-12-07)
+
+- Andito keeps itself up to date: every 6 hours it looks for a new version on GitHub, checks it as before, and installs it while the TV rests, with the screen off or the screen saver on, never while you use the home screen. No question on Android 12 and later. Where the TV insists on asking, the update waits under About with the reason. "Update automatically" under About switches it off. With the EsteemWorks app manager on the TV, the manager installs Andito's updates as before
+- The list of all apps fades into its glass under the head as well, as the settings do, instead of ending at a hard edge while it scrolls
+- The small music mark on a favorite keeps its beat on TVs whose animations run at another speed
+
 ## 0.22.0 (2026-12-06)
 
 - All sixteen pictures have depth, as chosen on the canvas ("paper with depth"): the same paper scenes, now with near, middle and far. Far planes take on the air of the hour and grow lighter and simpler, the farthest are a little soft, near ones stay sharp. The sun, the moon and their rings are as soft as what stands in front of them, so nothing sharp sits behind something blurred

@@ -237,7 +237,8 @@ class PlayingMark(context: Context) : View(context) {
         run?.cancel()
         run = null
         if (should) run = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1100
+            // Real time on the screen, also on a TV whose animations run at another scale (Kit, Rules, "Times are real times").
+            duration = Motion.ms(1100)
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener {

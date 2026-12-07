@@ -189,6 +189,20 @@ class Prefs(context: Context, fresh: Boolean = false) {
         get() = store.getLong("updateCode", 0)
         set(value) = store.edit().putLong("updateCode", value).apply()
 
+    /** Why a found update has not installed itself yet, when Android would ask: see [Updates.WAITS_CONFIRM] and the others. Empty when nothing stands in its way. */
+    var updateWaits: String
+        get() = text("updateWaits", "")
+        set(value) = put("updateWaits", value)
+
+    /** The Home key service was on when Andito began to install its own update; it is to be on again after it. */
+    var keysBeforeUpdate: Boolean
+        get() = flag("keysBeforeUpdate", false)
+        // Written at once: the update ends this process moments later.
+        @android.annotation.SuppressLint("ApplySharedPref")
+        set(value) {
+            store.edit().putBoolean("keysBeforeUpdate", value).commit()
+        }
+
     /** Boot and task of the last start from the workbench whose settings were taken, see HomeActivity. */
     var workbenchMark: String
         get() = text("workbenchMark", "")

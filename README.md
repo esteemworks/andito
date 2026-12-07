@@ -77,9 +77,14 @@ longer the home screen until it is switched on again. Installing an update is fi
 | With | Then |
 | --- | --- |
 | EsteemWorks installed | the manager installs Andito's updates. About shows "Update ready" and opens it |
-| Andito alone | once a day Andito asks GitHub for its newest release (switchable under About, "Look for updates"). About offers "Update to ...": the APK is checked against its SHA-256 and Andito's signing key, then Android installs it. The first time, Android asks to allow Andito to install apps |
+| Andito alone | Andito updates itself (`UpdateJob`). Every 6 hours with a network it asks GitHub for its newest release; a newer one is checked against its SHA-256 and Andito's signing key and installed without a question while the TV rests: screen off, or the screen saver on. A home screen is almost always in front, so it never installs while the home screen is in use. Android 12 and later allow this; on Android 11 and older, or while Andito may not install apps, the update waits under About ("Update to ...") with the reason, and choosing it installs it as before. Switchable under About, "Update automatically", on by default |
 
 "Get EsteemWorks" under About installs the manager from its own latest release, with the same checks.
+
+After its own update Andito schedules the next look again and makes sure the Home key service is still on (Android keeps
+it on across an update; where Andito may write the setting, it switches it on again if it was on before). Only the
+release build updates itself. A debuggable `.dev` build takes `files/test-update.apk` instead, when it is there, to try
+the quiet install on a TV: `adb shell cmd jobscheduler run -f io.github.esteemworks.andito.dev 4101` with the screen off.
 
 ## How it becomes the home screen
 

@@ -15,6 +15,10 @@
     <!-- To install an update of Andito, or the family's app manager, when the user chooses it under About.
          Android asks the user once to allow it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Andito installs its own updates in the background without a question (Android 12 and later), see UpdateJob;
+         the look every 6 hours outlives a restart of the TV. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Optional, given over adb only: lets "Use as home screen" switch the accessibility service
          on and off by itself. Without it the switch opens the TV's accessibility settings. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
@@ -83,8 +87,22 @@
             </intent-filter>
         </activity>
 
-        <!-- Android's answer to an installation started under About -->
+        <!-- Android's answer to an installation, from About or from the update in the background -->
         <receiver android:name=".InstallResult" android:exported="false" />
+
+        <!-- The update in the background: the look every 6 hours and the install while the TV rests -->
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- After a restart of the TV and after Andito's own update: the look goes on, the Home key service stays on -->
+        <receiver android:name=".UpdateJob$Wake" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Puts this home screen in front of the system's one when that comes up. Takes no keys.
              Runs in a small process of its own. It reads no window content. -->

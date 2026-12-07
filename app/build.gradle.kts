@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.esteemworks.andito"
         minSdk = 28
         targetSdk = 34
-        versionCode = 50
-        versionName = "0.22.0"
+        versionCode = 51
+        versionName = "0.23.0"
     }
 
     signingConfigs {
