@@ -8,7 +8,7 @@ which asks GitHub for the newest release and sends nothing about you.
 
 | Host | When | What it is for |
 | --- | --- | --- |
-| `github.com/esteemworks/andito` and GitHub's download host `objects.githubusercontent.com` | Once a day while "Look for updates" is on (the default), and when you choose "Look now" or an update under About | The file `esteemworks-app.json` of the latest release and, if you install an update, the new APK. Only the request itself is sent; GitHub sees your network's address, as with any visit |
+| `github.com/esteemworks/andito` and GitHub's download host `objects.githubusercontent.com` | Every 6 hours while "Update automatically" is on (the default), and when you choose "Look now" or an update under About. Without the EsteemWorks app manager, Andito then installs a newer release by itself while the TV rests | The file `esteemworks-app.json` of the latest release and, if you install an update, the new APK. Only the request itself is sent; GitHub sees your network's address, as with any visit |
 | `github.com/esteemworks/app-manager` and the same download host | Only when you choose "Get EsteemWorks" under About | The family's app manager |
 | The addresses the apps on your TV name | While the home screen shows their rows | The pictures of their programs. Each app decides where they come from |
 

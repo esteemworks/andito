@@ -1,5 +1,6 @@
 package io.github.esteemworks.andito
 
+import io.github.esteemworks.tv.ReadingPane
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -2862,7 +2863,15 @@ class HomeActivity : Activity() {
             "rows" -> rowApps(list)
             else -> if (rowsApp != null) rowsOf(list, rowsApp) else mainSettings(list)
         }
-        val scroller = PageScroller(this, S.px(72), S.px(72)).apply { addView(list) }
+        // A page that is only text holds no control, so the remote could not scroll it (Leon, 08.12.2026): the Kit's
+        // reading pane takes the focus for its text instead, Down scrolls, Up at its top goes back to the head.
+        // Andito draws the fades itself, so the pane only knows the strips they cover.
+        val reading = page == "privacy" || page == "licenses"
+        val scroller = if (reading) {
+            ReadingPane(this).scale(S.f(1f)).edges(0, 0).covered(40, 56).ink(Look.TEXT).apply { addView(list) }
+        } else {
+            PageScroller(this, S.px(72), S.px(72)).apply { addView(list) }
+        }
         // What is scrolled away sinks into the glass under the title, as it does at the lower edge.
         val upper = UpperFade(panel)
         scroller.setOnScrollChangeListener { _, _, y, _, _ -> upper.show(y) }

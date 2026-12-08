@@ -22,6 +22,7 @@ import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.FocusFinder
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -1266,9 +1267,14 @@ class HomeRoot(context: Context) : FrameLayout(context) {
     var sidewaysRow: View? = null
 
     override fun focusSearch(focused: View?, direction: Int): View? {
-        val next = super.focusSearch(focused, direction)
-        if (next == null || focused == null) return next
-        modal?.let { if (!next.isInside(it)) return focused }
+        val found = super.focusSearch(focused, direction)
+        if (found == null || focused == null) return found
+        // The nearest thing may lie behind what is open, nearer than anything inside it: from the reading pane of a
+        // sheet, Up found the screen behind the sheet before its back button (08.12.2026). Then the search is made
+        // again inside it.
+        val open = modal
+        val next = if (open == null || found.isInside(open)) found
+        else (open as? ViewGroup)?.let { FocusFinder.getInstance().findNextFocus(it, focused, direction) } ?: return focused
         val sideways = direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT
         val row = sidewaysRow
         if (sideways && next.parent !== focused.parent && (row == null || !next.isInside(row) || !focused.isInside(row))) return focused

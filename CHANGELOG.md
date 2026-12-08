@@ -3,6 +3,11 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.23.1 (2026-12-08)
+
+- Privacy and Licenses can be read to their end with the remote: Down scrolls the text step by step, Up at its top goes back to the head. Kit piece ReadingPane version 1
+- The privacy notice names the look for updates as it is since 0.23.0: every 6 hours, while Update automatically is on
+
 ## 0.23.0 (2026-12-07)
 
 - Andito keeps itself up to date: every 6 hours it looks for a new version on GitHub, checks it as before, and installs it while the TV rests, with the screen off or the screen saver on, never while you use the home screen. No question on Android 12 and later. Where the TV insists on asking, the update waits under About with the reason. "Update automatically" under About switches it off. With the EsteemWorks app manager on the TV, the manager installs Andito's updates as before
