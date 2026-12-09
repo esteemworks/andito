@@ -3,6 +3,11 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.23.2 (2026-12-09)
+
+- Now playing shows music that Spotify plays on another device, a phone or a speaker, with "on another device" under the title. Such an app tells only the piece, not whether it is paused, so the chip stays until the piece would be over and goes by itself when no next one follows
+- Kit piece ReadingPane version 2: links in a text can be chosen one by one. Andito's texts have none, nothing changes to see
+
 ## 0.23.1 (2026-12-08)
 
 - Privacy and Licenses can be read to their end with the remote: Down scrolls the text step by step, Up at its top goes back to the head. Kit piece ReadingPane version 1

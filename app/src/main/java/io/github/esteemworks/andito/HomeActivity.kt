@@ -1607,7 +1607,12 @@ class HomeActivity : Activity() {
         }
         nowTitle?.text = now.title
         // The artist and the app in one line; paused, the app gives way to the word for it.
-        nowSecond?.text = if (now.playing) listOfNotNull(now.artist, app).joinToString(", ") else getString(R.string.now_playing_paused, now.artist ?: app)
+        // Played on another device, the app says only which piece: the line says where instead of paused.
+        nowSecond?.text = when {
+            now.elsewhere -> getString(R.string.now_playing_elsewhere, now.artist ?: app)
+            now.playing -> listOfNotNull(now.artist, app).joinToString(", ")
+            else -> getString(R.string.now_playing_paused, now.artist ?: app)
+        }
         nowLine?.visibility = if (now.progress() >= 0) View.VISIBLE else View.GONE
         playKey?.let(::setPlayKey)
         chip.visibility = View.VISIBLE

@@ -31,6 +31,7 @@
     <string name="continue_watching">Continue watching</string>
     <string name="now_playing">Now playing</string>
     <string name="now_playing_paused">%1$s, paused</string>
+    <string name="now_playing_elsewhere">%1$s, on another device</string>
     <string name="np_previous">Previous</string>
     <string name="np_play">Play</string>
     <string name="np_pause">Pause</string>

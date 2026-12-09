@@ -30,6 +30,7 @@
     <string name="continue_watching">Weiterschauen</string>
     <string name="now_playing">Läuft gerade</string>
     <string name="now_playing_paused">%1$s, pausiert</string>
+    <string name="now_playing_elsewhere">%1$s, auf einem anderen Gerät</string>
     <string name="np_previous">Zurück</string>
     <string name="np_play">Abspielen</string>
     <string name="np_pause">Pause</string>

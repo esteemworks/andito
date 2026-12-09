@@ -43,17 +43,22 @@ class Playing(
     val canSkip: Boolean,
     val canGoBack: Boolean,
     val controller: MediaController,
+    /**
+     * The music plays on another device, and this app only tells which piece (Spotify Connect: the TV's Spotify names
+     * the piece played on a phone or speaker, but no state and no time, 09.12.2026). Neither playing nor paused here.
+     */
+    val elsewhere: Boolean = false,
 ) {
     /** How far the piece has come, 0 to 1, or -1 where the app does not say. */
     fun progress(now: Long = SystemClock.elapsedRealtime()): Float {
-        if (duration <= 0 || position < 0) return -1f
+        if (duration <= 0 || position < 0 || elsewhere) return -1f
         val moved = if (playing) ((now - at) * speed).toLong() else 0L
         return ((position + moved).toFloat() / duration).coerceIn(0f, 1f)
     }
 
     /** The same piece in the same state: nothing on the chip needs to change but the line. */
     fun sameAs(other: Playing?) = other != null && other.pkg == pkg && other.title == title && other.artist == artist &&
-        other.playing == playing && other.cover === cover && other.canSkip == canSkip && other.canGoBack == canGoBack
+        other.playing == playing && other.cover === cover && other.canSkip == canSkip && other.canGoBack == canGoBack && other.elsewhere == elsewhere
 }
 
 /**
@@ -137,6 +142,7 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
         // else the first that was paused less than ten minutes ago.
         val usable = watched.filter { titleOf(it) != null }
         val chosen = usable.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING || it.playbackState?.state == PlaybackState.STATE_BUFFERING }
+            ?: usable.firstOrNull { elsewhere(it) && fresh(it, now) }
             ?: usable.firstOrNull {
                 val state = it.playbackState ?: return@firstOrNull false
                 state.state == PlaybackState.STATE_PAUSED && now - state.lastPositionUpdateTime < PAUSED_FOR
@@ -146,6 +152,28 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
         // Told every time, the same piece too: where it stands now moves the line.
         shown = next
         onChange(next)
+    }
+
+    /**
+     * Played on another device: the session sends its sound elsewhere and says neither playing nor paused. Spotify on
+     * the TV does so while it plays on a phone or speaker (Leon, 09.12.2026: the app shows that music plays, Andito
+     * did not).
+     */
+    private fun elsewhere(c: MediaController): Boolean {
+        if (c.playbackInfo?.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) return false
+        val state = c.playbackState?.state ?: PlaybackState.STATE_NONE
+        return state != PlaybackState.STATE_PLAYING && state != PlaybackState.STATE_BUFFERING && state != PlaybackState.STATE_PAUSED
+    }
+
+    /**
+     * Whether a piece played elsewhere still plays, as far as can be told: a pause there is not told, only the next
+     * piece is. So it counts until its length is over and a little more, or ten minutes where its length is not known.
+     */
+    private fun fresh(c: MediaController, now: Long): Boolean {
+        val since = c.playbackState?.lastPositionUpdateTime ?: return false
+        val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val left = if (length > 0) length - (c.playbackState?.position ?: 0L).coerceAtLeast(0L) + ELSEWHERE_AFTER else PAUSED_FOR
+        return now - since < left
     }
 
     private fun titleOf(c: MediaController): String? {
@@ -175,6 +203,7 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
             canSkip = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             canGoBack = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             controller = c,
+            elsewhere = elsewhere(c),
         )
     }
 
@@ -194,6 +223,9 @@ class NowPlaying(private val context: Context, private val onChange: (Playing?) 
     companion object {
         private const val TAG = "AnditoNowPlaying"
         const val PAUSED_FOR = 10 * 60_000L
+
+        /** How long a piece played elsewhere stays after its length is over: the next one may come a moment late. */
+        const val ELSEWHERE_AFTER = 2 * 60_000L
         const val COVER = 56
     }
 }
