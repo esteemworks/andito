@@ -164,9 +164,9 @@ jobs:
             "out/Andito-$name.apk" out/SHA256SUMS.txt out/esteemworks-app.json "${banner[@]}"
 
       # Kit STANDARD 11: the catalog is started at once, so the manager sees the release within the hour instead of
-      # waiting for GitHub's thinned-out schedule. Passes quietly while the org secret is not there.
+      # waiting for GitHub's thinned-out schedule. Passes quietly while the org secret is not there. A test run started
+      # by hand starts it too: the catalog only commits when something changed, and the run shows the token works.
       - name: Update the catalog
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.CATALOG_DISPATCH }}
         run: |
