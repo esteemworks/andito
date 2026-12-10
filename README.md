@@ -138,6 +138,10 @@ the tag does not match the version, and publishes the APK, `SHA256SUMS.txt` and 
 catalog file, with the tags `android-tv` and `google-tv`). Started by hand under Actions, it builds the same files as a
 test and keeps them for seven days, without a release. The secrets `SIGNING_KEY` (the `.p12` in base64),
 `KEY_STORE_PASSWORD`, `KEY_PASSWORD` and `ALIAS` hold the key.
+As its last step it starts the family's catalog (`esteemworks/esteemworks.github.io`, `catalog.yml`) with the
+organisation's secret `CATALOG_DISPATCH`, so the app manager sees the release within the hour. Without that secret
+the step passes and the catalog follows on its own schedule, which GitHub may delay by hours; then start it by hand:
+`gh workflow run catalog.yml -R esteemworks/esteemworks.github.io`.
 
 ## Choices
 
