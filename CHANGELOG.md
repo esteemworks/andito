@@ -3,6 +3,10 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.24.0 (2026-12-10)
+
+- A found update shows with a small point in the accent on the settings in the bar, and on "About Andito" inside, which names the version ("0.24.0 ready"). The point goes as soon as the update is installed
+
 ## 0.23.2 (2026-12-09)
 
 - Now playing shows music that Spotify plays on another device, a phone or a speaker, with "on another device" under the title. Such an app tells only the piece, not whether it is paused, so the chip stays until the piece would be over and goes by itself when no next one follows

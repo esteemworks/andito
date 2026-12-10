@@ -94,6 +94,8 @@
     <string name="about">About</string>
     <string name="about_andito">About Andito</string>
     <string name="update_ready">Update ready</string>
+    <string name="update_ready_named">%1$s ready</string>
+    <string name="settings_update_ready">Settings, an update is ready</string>
     <string name="colors">Colors</string>
     <string name="pictures">Pictures</string>
     <string name="privacy">Privacy</string>

@@ -92,6 +92,8 @@
     <string name="about">Über</string>
     <string name="about_andito">Über Andito</string>
     <string name="update_ready">Update bereit</string>
+    <string name="update_ready_named">%1$s bereit</string>
+    <string name="settings_update_ready">Einstellungen, ein Update ist bereit</string>
     <string name="colors">Farben</string>
     <string name="pictures">Bilder</string>
     <string name="privacy">Datenschutz</string>

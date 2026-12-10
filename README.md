@@ -81,6 +81,11 @@ longer the home screen until it is switched on again. Installing an update is fi
 
 "Get EsteemWorks" under About installs the manager from its own latest release, with the same checks.
 
+While a found update waits, the settings point of the bar carries a small point in the accent, and so does "About
+Andito" inside the settings, whose value names the version ("0.24.0 ready"). Andito has no bell, so this is the Kit's
+rule for apps without a notification area (`tv/STYLESHEET.md`, "A found update shows where one looks for it").
+The point goes as soon as the update is installed.
+
 After its own update Andito schedules the next look again and makes sure the Home key service is still on (Android keeps
 it on across an update; where Andito may write the setting, it switches it on again if it was on before). Only the
 release build updates itself. A debuggable `.dev` build takes `files/test-update.apk` instead, when it is there, to try

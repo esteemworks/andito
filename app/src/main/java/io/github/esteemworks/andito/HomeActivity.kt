@@ -50,6 +50,8 @@ import kotlin.math.roundToInt
 class HomeActivity : Activity() {
 
     private companion object {
+        /** The Kit's update point, 14 across. */
+        const val UPDATE_DOT = 14
         const val FAVORITES = "#favorites"
         const val CONTINUE = "#continue"
 
@@ -150,6 +152,7 @@ class HomeActivity : Activity() {
         // or in a .dev build it only looks, and About shows what it found.
         UpdateJob.settle(this)
         UpdateJob.schedule(this)
+        getSharedPreferences("home", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(updateFound)
         watchRest()
         if (!UpdateJob.mine(this, prefs) && Updates.due(prefs)) io.execute { Updates.check(this, prefs) }
         // Asked for by the family's app manager: About, at once.
@@ -430,6 +433,39 @@ class HomeActivity : Activity() {
     /** Screen off or the screen saver on: a waiting update may install now. Only the system sends these. */
     private val rest = UpdateJob.Rest()
 
+    /** The point on the settings in the bar while a found update waits, and its point; built with the bar. */
+    private var gearDot: View? = null
+    private var gearItem: View? = null
+
+    /** The update point of the Kit: a disc in the accent, 14 across. */
+    private fun updateDot() = View(this).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Look.ACCENT)
+        }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** Shows the point while an update waits, and takes it away once it is installed. */
+    private fun syncUpdateDot() {
+        val ready = Updates.ready(this, prefs)
+        gearDot?.visibility = if (ready) View.VISIBLE else View.GONE
+        gearItem?.contentDescription = getString(if (ready) R.string.settings_update_ready else R.string.settings)
+    }
+
+    /** The accent as words on the glass: drawn a third of the way toward the text color, so it reads in light and dark. */
+    private fun accentInk(): Int {
+        val a = Look.ACCENT
+        val t = Look.TEXT
+        fun mix(x: Int, y: Int) = (x + (y - x) * 0.33f).toInt()
+        return Color.rgb(mix(Color.red(a), Color.red(t)), mix(Color.green(a), Color.green(t)), mix(Color.blue(a), Color.blue(t)))
+    }
+
+    /** An update found by the look in the background shows at once, while the home screen is up. */
+    private val updateFound = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "updateCode") ui.post { if (!isDestroyed) syncUpdateDot() }
+    }
+
     @android.annotation.SuppressLint("InlinedApi")
     private fun watchRest() {
         // Sent by the system alone; earlier versions ignore the flag.
@@ -438,6 +474,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         if (watchingPackages) unregisterReceiver(packages)
+        getSharedPreferences("home", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(updateFound)
         if (!steppedAside) try {
             unregisterReceiver(rest)
         } catch (e: IllegalArgumentException) {
@@ -1338,7 +1375,7 @@ class HomeActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(S.px(8), S.px(8), S.px(8), S.px(8))
         }
-        fun point(symbol: Int, size: Int, name: String, menu: Boolean, act: (View) -> Unit) {
+        fun point(symbol: Int, size: Int, name: String, menu: Boolean, act: (View) -> Unit): FrameLayout {
             val words = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1360,19 +1397,31 @@ class HomeActivity : Activity() {
                 // The bar is the frame. A second frame around each button inside it was one frame too many.
                 focusLook(Color.TRANSPARENT, S.f(20f), Color.TRANSPARENT)
                 contentDescription = name
-                addView(FrameLayout(context).apply {
-                    addView(icon(context, symbol, size, Look.TEXT), FrameLayout.LayoutParams(S.px(size), S.px(size), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(S.px(72), S.px(72)))
-                addView(words, LinearLayout.LayoutParams(0, S.px(72)))
             }
+            val tile = FrameLayout(this).apply {
+                addView(icon(context, symbol, size, Look.TEXT), FrameLayout.LayoutParams(S.px(size), S.px(size), Gravity.CENTER))
+            }
+            item.addView(tile, LinearLayout.LayoutParams(S.px(72), S.px(72)))
+            item.addView(words, LinearLayout.LayoutParams(0, S.px(72)))
             item.setOnClickListener { act(item) }
             line.addView(item, LinearLayout.LayoutParams(WRAP_CONTENT, S.px(72)).apply { if (barItems.isNotEmpty()) leftMargin = S.px(4) })
             barItems.add(BarItem(item, words, words.measuredWidth))
+            return tile
         }
         point(R.drawable.ic_search, 32, getString(R.string.bar_search), false) { openSearch() }
         point(R.drawable.ic_grid, 30, getString(R.string.all_apps), false) { openApps() }
         point(R.drawable.ic_input, 32, getString(R.string.bar_inputs), true) { openInputs(it) }
-        point(R.drawable.ic_gear, 34, getString(R.string.settings), false) { openSettings(null, null) }
+        // A found update shows at the settings, as Andito has no bell (Kit, tv/STYLESHEET.md, Rules, "A found update
+        // shows where one looks for it", Leon 10.12.2026): the point, 12 in from the tile's upper right.
+        val gear = point(R.drawable.ic_gear, 34, getString(R.string.settings), false) { openSettings(null, null) }
+        gearItem = barItems.last().view
+        gearDot = updateDot().also {
+            gear.addView(it, FrameLayout.LayoutParams(S.px(UPDATE_DOT), S.px(UPDATE_DOT), Gravity.TOP or Gravity.END).apply {
+                topMargin = S.px(12)
+                rightMargin = S.px(12)
+            })
+        }
+        syncUpdateDot()
         bar.addView(line)
         // Now playing stands right of the bar, in one row with it, anchored at the right edge: when
         // its keys or the bar's words come out, the row grows to the left in the same step.
@@ -3056,7 +3105,12 @@ class HomeActivity : Activity() {
         }
         group(list, getString(R.string.about)) { card ->
             val ready = Updates.ready(this, prefs)
-            settingRow(card, getString(R.string.about_andito), symbol = R.drawable.ic_info, value = if (ready) getString(R.string.update_ready) else version(), tag = "about") { fillSheet("about", null) }
+            // The one row that leads to a found update carries the point and names the version (Kit, "A found update
+            // shows where one looks for it"); on its page the update is the first row.
+            settingRow(
+                card, getString(R.string.about_andito), symbol = R.drawable.ic_info,
+                value = if (ready) getString(R.string.update_ready_named, prefs.updateName) else version(), tag = "about", marked = ready,
+            ) { fillSheet("about", null) }
         }
     }
 
@@ -3380,6 +3434,8 @@ class HomeActivity : Activity() {
         tag: String? = null,
         /** False for a row that leads nowhere for the moment, as the update row while it loads: no chevron. */
         way: Boolean = true,
+        /** The update point at its symbol, and its value in the accent: the row leads to a found update. */
+        marked: Boolean = false,
         action: (() -> Unit)?,
     ) {
         // What stands at the head of the row, in a column of its own so that every name begins
@@ -3409,13 +3465,14 @@ class HomeActivity : Activity() {
                 picture != null -> slot.addView(ImageView(this).apply { setImageDrawable(picture) }, FrameLayout.LayoutParams(S.px(48), S.px(48), Gravity.CENTER))
                 symbol != null -> slot.addView(icon(this, symbol, 36, Look.TEXT_SOFT), FrameLayout.LayoutParams(S.px(36), S.px(36), Gravity.CENTER))
             }
+            if (marked) slot.addView(updateDot(), FrameLayout.LayoutParams(S.px(UPDATE_DOT), S.px(UPDATE_DOT), Gravity.TOP or Gravity.END))
             row.addView(slot, LinearLayout.LayoutParams(S.px(48), S.px(48)).apply { rightMargin = S.px(24) })
         }
         val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         text.addView(label(this, title, 28))
         if (words != null) text.addView(label(this, words, 24, Look.TEXT_SOFT).apply { setPadding(0, S.px(4), 0, 0) })
         row.addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (value != null) row.addView(label(this, value, 26, Look.TEXT_SOFT).apply { setPadding(S.px(16), 0, S.px(8), 0) })
+        if (value != null) row.addView(label(this, value, 26, if (marked) accentInk() else Look.TEXT_SOFT).apply { setPadding(S.px(16), 0, S.px(8), 0) })
         if (toggle != null) row.addView(Toggle(this, toggle, flipped = tag != null && tag == flipped))
         if (checked == true) {
             row.addView(icon(this, R.drawable.ic_check, 36, Look.ACCENT))
