@@ -3,6 +3,10 @@
 What changed for the user, newest first. The release workflow takes the section of a version as the notes of its
 release and of its `esteemworks-app.json`. Versions before 0.15.0 were tried on one TV only and are not listed.
 
+## 0.24.1 (2026-12-13)
+
+- The glass of the clock no longer flashes bright for a moment while you move through a menu over a moving picture (seen with Shapes on Glow). The glass of each moment is now finished aside and taken over in one step
+
 ## 0.24.0 (2026-12-10)
 
 - A found update shows with a small point in the accent on the settings in the bar, and on "About Andito" inside, which names the version ("0.24.0 ready"). The point goes as soon as the update is installed

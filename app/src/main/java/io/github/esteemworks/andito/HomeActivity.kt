@@ -1057,6 +1057,10 @@ class HomeActivity : Activity() {
      */
     private var quietUntil = 0L
     private val softCanvas = Canvas()
+
+    /** Where the glass of the next moment is put together before it is taken over, see [stepScene]. */
+    private var nextGlass: Bitmap? = null
+    private var glassPixels: IntArray? = null
     private var glassTurn = 0
 
     /**
@@ -1150,16 +1154,30 @@ class HomeActivity : Activity() {
             glassTurn++ % 3 == 0
         }
         if (glassToo) {
-            softCanvas.setBitmap(blurred)
+            // Put together aside, then taken over in one step. The graphics chip may read the glass
+            // while the next one is drawn: drawn straight into it, the clock of Shapes on Glow showed
+            // for one frame only the light ground, before the sheets lay over it (13.12.2026, Leon:
+            // "das helle ist das flackern"), now and then while keys moved through a menu.
+            val next = nextGlass?.takeIf { it.width == blurred.width && it.height == blurred.height }
+                ?: Bitmap.createBitmap(blurred.width, blurred.height, Bitmap.Config.ARGB_8888).also { nextGlass = it }
+            next.eraseColor(Color.TRANSPARENT)
+            softCanvas.setBitmap(next)
             softCanvas.save()
-            softCanvas.scale(blurred.width / 1920f, blurred.height / 1080f)
+            softCanvas.scale(next.width / 1920f, next.height / 1080f)
             moving.drawSoft(softCanvas, sceneTime)
             softCanvas.restore()
+            softCanvas.setBitmap(null)
+            val pixels = glassPixels?.takeIf { it.size == next.width * next.height } ?: IntArray(next.width * next.height).also { glassPixels = it }
+            next.getPixels(pixels, 0, next.width, 0, 0, next.width, next.height)
+            blurred.setPixels(pixels, 0, next.width, 0, 0, next.width, next.height)
             // With the tint already on it: one picture less for the graphics chip to lay over the other.
-            softCanvas.setBitmap(frame)
-            softCanvas.drawBitmap(blurred, 0f, 0f, null)
+            softCanvas.setBitmap(next)
             softCanvas.drawColor(Look.GLASS_TINT)
             softCanvas.setBitmap(null)
+            if (frame.width == next.width && frame.height == next.height) {
+                next.getPixels(pixels, 0, next.width, 0, 0, next.width, next.height)
+                frame.setPixels(pixels, 0, next.width, 0, 0, next.width, next.height)
+            }
         }
         backdrop.t = sceneTime
         if (!hidden) backdrop.invalidate()
